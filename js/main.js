@@ -9,6 +9,7 @@ import { kartScene } from './scenes/kart.js';
 import { benchScene } from './scenes/bench.js';
 import { endingScene } from './scenes/ending.js';
 import { HERO_NAME } from './content.js';
+import { allDone, resetProgress } from './storage.js';
 
 const app = document.getElementById('app');
 const canvas = document.getElementById('game');
@@ -78,13 +79,27 @@ function frame(timestamp) {
 
 async function start() {
   game.go('hub', { preview: true });
-  await ui.showScreen({
-    title: HERO_NAME,
-    body: 'Trois épreuves. Une grille à ouvrir.\n<strong>Monte le son.</strong>',
-    buttons: [{ label: 'Jouer', value: 'play', primary: true }],
-    className: 'title-screen',
-  });
-  unlockAudio();
+
+  // Jeu fini : on propose de continuer ou de repartir à zéro.
+  while (true) {
+    const finished = allDone();
+    const choice = await ui.showScreen({
+      title: HERO_NAME,
+      body: finished
+        ? 'Les trois sceaux sont à toi.\n<strong>La grille est ouverte.</strong>'
+        : 'Trois épreuves. Une grille à ouvrir.\n<strong>Monte le son.</strong>',
+      buttons: finished
+        ? [{ label: 'Continuer', value: 'play', primary: true }, { label: 'Nouvelle partie', value: 'new' }]
+        : [{ label: 'Jouer', value: 'play', primary: true }],
+      className: 'title-screen',
+    });
+    unlockAudio();
+    if (choice !== 'new') break;
+    if (await ui.confirmNewGame()) {
+      resetProgress();
+      break;
+    }
+  }
   game.go('hub', {});
 }
 

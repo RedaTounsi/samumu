@@ -3,7 +3,7 @@
 import { game, formatTime } from '../game.js';
 import { drawSprite, PERSON_FRAMES, HERO_PALETTE } from '../pixel.js';
 import * as ui from '../ui.js';
-import { save } from '../storage.js';
+import { save, resetProgress } from '../storage.js';
 import { ENDING } from '../content.js';
 
 const CONFETTI_COLORS = ['#ffcf4a', '#e94f64', '#4fc3e9', '#5fd38d', '#f3efe6'];
@@ -27,11 +27,24 @@ async function showMessage() {
     save.best.gym ? `La Fonte : <strong>${save.best.gym} kg</strong>` : '',
   ].filter(Boolean).join('\n');
 
-  await ui.showScreen({
+  const choice = await ui.showScreen({
     title: ENDING.title,
     body: `<div class="letter">${ui.escapeHtml(ENDING.message)}\n\n— ${ui.escapeHtml(ENDING.from)}</div>\n${records}`,
-    buttons: [{ label: 'Retour à la carte', value: 'hub', primary: true }],
+    buttons: [
+      { label: 'Retour à la carte', value: 'hub', primary: true },
+      { label: 'Nouvelle partie', value: 'new' },
+    ],
   });
+
+  if (choice === 'new') {
+    if (await ui.confirmNewGame()) {
+      resetProgress();
+      game.go('hub', {});
+    } else {
+      showMessage();
+    }
+    return;
+  }
   game.go('hub', {});
 }
 

@@ -32,6 +32,13 @@ export function persist() {
   }
 }
 
+// Nouvelle partie : les sceaux et l'intro repartent à zéro, les records restent.
+export function resetProgress() {
+  save.done = { ...defaults.done };
+  save.seenIntro = false;
+  persist();
+}
+
 export function allDone() {
   return save.done.club && save.done.kart && save.done.gym;
 }

@@ -122,6 +122,18 @@ export function showScreen({ title, body = '', buttons = [], className = '' }) {
   });
 }
 
+export async function confirmNewGame() {
+  const choice = await showScreen({
+    title: 'Nouvelle partie ?',
+    body: 'Les trois sceaux repartent à zéro et la grille se referme.\n<strong>Tes records sont gardés.</strong>',
+    buttons: [
+      { label: 'Recommencer', value: true, primary: true },
+      { label: 'Annuler', value: false },
+    ],
+  });
+  return choice;
+}
+
 export function hideScreen() {
   $('#screen').hidden = true;
 }
