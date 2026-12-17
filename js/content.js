@@ -62,11 +62,12 @@ export const NPCS = {
 
 // ---------- Merlin (au fond, en haut à gauche) ----------
 // samNames : les réponses qui le font paniquer (majuscules et accents ignorés).
+// answers : une réponse rien que pour certains prénoms. Sinon, une des réponses de otherAnswers.
 
 export const MERLIN = {
   name: `Merlin`,
   intro: [
-    `Je me fais vieux… J'aimerais bien trouver quelqu'un pour me remplacer.`,
+    `Hmmm… Je me fais vieux… J'aimerais bien trouver quelqu'un pour me remplacer.`,
     `Je suis à la recherche de la bonne personne.`,
   ],
   question: `Comment tu t'appelles ?`,
@@ -75,8 +76,23 @@ export const MERLIN = {
     `Ah non… pas toi !`,
     `On m'a prévenu à ton sujet. On m'a dit qu'il fallait surtout pas te demander à toi.`,
   ],
-  otherAnswer: [
-    `Génial ! Je reviendrai te confier ma mission.`,
+  answers: {
+    loline: [`Loline ! Une acrobate aussi souple que toi, tu passeras entre tous les mensonges sans te faire toucher.`, `Et avec tes études de kiné, tu pourras enfin me remettre le dos en place.`],
+    auriane: [`Auriane… Je sais que ce jeu, c'est pas trop ton truc.`, `Mais si c'est toi qui reprends le rôle, je suis sûr que tu vas finir par l'adorer.`],
+    oriane: [`Auriane… Je sais que ce jeu, c'est pas trop ton truc.`, `Mais si c'est toi qui reprends le rôle, je suis sûr que tu vas finir par l'adorer.`],
+    lila: [`Lila ! Toi qui adores ce jeu, tu vas faire un Merlin exceptionnel.`, `Juste… respire un bon coup quand les autres jouent mal.`],
+    abel: [`Abel ! Un Merlin avec du caractère, j'aime ça.`, `Si la partie tourne pas comme tu veux, compte jusqu'à dix et tout ira bien.`],
+    nico: [`Nico ?! Un gars comme toi…`, `Je pouvais pas rêver mieux pour me remplacer.`],
+    nicolas: [`Nico ?! Un gars comme toi…`, `Je pouvais pas rêver mieux pour me remplacer.`],
+    jerem: [`Jérém ! Solide comme un roc.`, `Avec toi, mon secret est entre de bonnes mains. De grosses mains, même.`],
+    jeremie: [`Jérém ! Solide comme un roc.`, `Avec toi, mon secret est entre de bonnes mains. De grosses mains, même.`],
+    reda: [`Reda, le développeur ? Parfait.`, `Tu me coderas une appli pour savoir qui ment. Moi je fais ça de tête depuis trois siècles.`],
+    noe: [`Noé ! Excellent choix.`, `Bon, le poste n'est pas payé… Mais je te laisse ma bourse de pièces d'or. Ah, ça t'intéresse tout de suite, hein ?`],
+  },
+  otherAnswers: [
+    [`Enchanté ! Tu as l'air parfait pour le rôle.`, `Je reviendrai te confier ma mission.`],
+    [`Oh, j'aime beaucoup ce prénom.`, `Garde-toi libre, je reviendrai te voir.`],
+    [`Hmmm, je sens une grande sagesse en toi.`, `Je reviendrai te confier ma mission, promis.`],
   ],
 };
 
@@ -158,8 +174,10 @@ export const DOORS = {
     host: 'noe',
     hostName: `Noé`,
     intro: [
-      `Bienvenue au bar, ${HERO_NAME}.`,
-      `Bois tant que je te tourne le dos. Si je te vois boire, t'es dehors. Il faut 5 verres en 30 secondes.`,
+      `Ah, salut ${HERO_NAME} !`,
+      `Désolé, ce soir mon boss est là et il me surveille de ouf. Je peux pas te servir.`,
+      `Débrouille-toi : tant que je te vois pas, je dis rien. Mais si je te grille en train de boire, je suis obligé de te sortir.`,
+      `Il te faut 5 verres en 30 secondes. Bois quand j'ai le dos tourné.`,
     ],
   },
   6: {
@@ -178,6 +196,9 @@ export const BAR = {
   barman: `Noé`,
   glassesNeeded: 5,
 };
+
+// Écran qui s'affiche à chaque nouveau bodycount. ${name} = la personne de la maison.
+export const BODYCOUNT_TEXT = (name) => `Tu as ken ${name} !`;
 
 export const GATE_CLOSED = `La grille est fermée. Il te manque des bodycounts.`;
 

@@ -12,6 +12,7 @@ import { houseScene, chapelScene } from './scenes/rooms.js';
 import { barScene } from './scenes/bar.js';
 import { frisbeeScene } from './scenes/frisbee.js';
 import { introScene } from './scenes/intro.js';
+import { bodycountScene } from './scenes/bodycount.js';
 import { HERO_NAME } from './content.js';
 import { allDone, resetProgress } from './storage.js';
 
@@ -30,6 +31,7 @@ game.scenes = {
   house: houseScene,
   chapel: chapelScene,
   intro: introScene,
+  bodycount: bodycountScene,
   ending: endingScene,
 };
 

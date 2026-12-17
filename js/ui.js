@@ -31,7 +31,8 @@ function makeButton({ label, primary }, onPress) {
 // lines : [{ who, text }], choices : [{ label, value, primary }]
 // Renvoie la valeur du choix, ou null s'il n'y a pas de choix.
 
-export function dialogue(lines, choices = []) {
+export function dialogue(lines, choices = [], { voice = 'normal' } = {}) {
+  const speak = voice === 'old' ? sfx.oldTalk : sfx.talk;
   return new Promise((resolve) => {
     const root = $('#dialog');
     const whoEl = root.querySelector('.dialog-who');
@@ -56,7 +57,7 @@ export function dialogue(lines, choices = []) {
       timer = setInterval(() => {
         shown++;
         textEl.textContent = line.text.slice(0, shown);
-        if (shown % 3 === 0) sfx.talk();
+        if (shown % 3 === 0) speak();
         if (shown >= line.text.length) finishTyping();
       }, 24);
     }
@@ -243,6 +244,32 @@ export function showVersus(name, place) {
 
 export function hideVersus() {
   $('#vs').hidden = true;
+}
+
+// ---------- Tampon et bulles ----------
+
+export function showStamp(text) {
+  const stamp = $('#stamp');
+  stamp.textContent = text;
+  stamp.hidden = false;
+}
+
+export function hideStamp() {
+  $('#stamp').hidden = true;
+}
+
+// x, y en coordonnées du jeu (canvas). La bulle disparaît toute seule.
+export function showBubble(text, x, y, duration = 2500) {
+  const canvas = document.getElementById('game');
+  const rect = canvas.getBoundingClientRect();
+  const appRect = document.getElementById('app').getBoundingClientRect();
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.textContent = text;
+  bubble.style.left = `${rect.left - appRect.left + (x / canvas.width) * rect.width}px`;
+  bubble.style.top = `${rect.top - appRect.top + (y / canvas.height) * rect.height}px`;
+  $('#bubbles').append(bubble);
+  setTimeout(() => bubble.remove(), duration);
 }
 
 // ---------- Cadeau ----------

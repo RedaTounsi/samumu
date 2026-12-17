@@ -43,11 +43,12 @@ function drawTorso(grid, { build, top, back }) {
     fill(grid, torso[1], torso[1], 10, 11, 's');
   }
   if (top === 'hoodie') {
-    fill(grid, 5, 10, 15, 16, 'u'); // poche
+    fill(grid, torso[0], torso[1], 10, 10, 'u'); // col
     if (!back) {
-      fill(grid, 7, 7, 11, 13, 'w'); // cordons
-      fill(grid, 8, 8, 11, 13, 'w');
+      fill(grid, 5, 10, 15, 16, 'u'); // poche kangourou
+      fill(grid, 7, 8, 12, 12, 'r'); // petit logo
     }
+    arms.forEach(([x0, x1]) => fill(grid, x0, x1, armBottom, armBottom, 'u')); // poignets
   }
   if (top === 'coat') {
     fill(grid, 3, 12, 17, 22, 't'); // le manteau descend sur les jambes
@@ -70,14 +71,17 @@ function drawLegs(grid, { legs }) {
 
 function drawShoes(grid, { shoes }) {
   if (shoes === 'clown') {
-    fill(grid, 3, 6, 25, 25, 'o');
-    fill(grid, 9, 12, 25, 25, 'o');
-    fill(grid, 1, 7, 26, 26, 'o');
-    fill(grid, 8, 14, 26, 26, 'o');
-    fill(grid, 0, 7, 27, 27, 'o');
-    fill(grid, 8, 15, 27, 27, 'o');
-    fill(grid, 1, 2, 26, 26, 'r');
-    fill(grid, 13, 14, 26, 26, 'r');
+    // Énormes chaussures de clown : bout rond qui dépasse largement, semelle rouge
+    fill(grid, 3, 6, 24, 25, 'o');
+    fill(grid, 9, 12, 24, 25, 'o');
+    fill(grid, 0, 7, 26, 26, 'o');
+    fill(grid, 8, 15, 26, 26, 'o');
+    fill(grid, 0, 7, 27, 27, 'r');
+    fill(grid, 8, 15, 27, 27, 'r');
+    fill(grid, 1, 2, 25, 25, 'o');
+    fill(grid, 13, 14, 25, 25, 'o');
+    grid[25][4] = 'r';
+    grid[25][11] = 'r';
     return;
   }
   if (shoes === 'heels') {
@@ -102,29 +106,46 @@ function drawHead(grid) {
   fill(grid, 6, 9, 9, 9, 's');
 }
 
-function drawFace(grid, { beard, glasses }) {
+function drawFace(grid, { beard, glasses, eyes }) {
+  // Yeux : un blanc + une pupille, pour qu'on les voie même sur une peau foncée ou sous une barbe
+  const darkSkinEyes = eyes && eyes !== '#1b1b2a';
+  grid[5][5] = darkSkinEyes ? 's' : 'w';
   grid[5][6] = 'e';
   grid[5][9] = 'e';
+  grid[5][10] = darkSkinEyes ? 's' : 'w';
   fill(grid, 7, 8, 7, 7, 'm');
-  if (beard) {
-    fill(grid, 4, 4, 5, 8, 'b');
-    fill(grid, 11, 11, 5, 8, 'b');
+
+  if (beard === 'stubble') {
+    // Barbe de trois jours : juste un trait le long de la mâchoire
+    fill(grid, 4, 4, 6, 7, 'b');
+    fill(grid, 11, 11, 6, 7, 'b');
+    fill(grid, 5, 10, 8, 8, 'b');
+  } else if (beard) {
+    fill(grid, 4, 4, 6, 8, 'b');
+    fill(grid, 11, 11, 6, 8, 'b');
     fill(grid, 4, 6, 7, 7, 'b');
     fill(grid, 9, 11, 7, 7, 'b');
     fill(grid, 5, 10, 8, 8, 'b');
     fill(grid, 6, 9, 6, 6, 'b'); // moustache
     fill(grid, 7, 8, 7, 7, 'm');
   }
+
   if (glasses) {
-    // Deux montures carrées avec un verre clair au-dessus de l'œil
-    [5, 8].forEach((x) => {
-      fill(grid, x, x + 2, 4, 4, 'g');
-      fill(grid, x, x + 2, 6, 6, 'g');
+    // Deux verres clairs cerclés, reliés par un pont, avec les branches sur les côtés
+    // Monture fine (haut + côtés), sans bas, pour ne pas faire un masque
+    [4, 8].forEach((x) => {
+      fill(grid, x, x + 3, 4, 4, 'g');
       grid[5][x] = 'g';
-      grid[5][x + 2] = 'g';
+      grid[5][x + 3] = 'g';
+      grid[5][x + 1] = 'l';
+      grid[5][x + 2] = 'l';
     });
-    grid[4][6] = 'l';
-    grid[4][9] = 'l';
+    grid[5][6] = 'e';
+    grid[5][9] = 'e';
+    grid[4][3] = 'g';
+    grid[4][12] = 'g';
+    if (beard) fill(grid, 6, 9, 7, 7, 'b');
+    if (beard) fill(grid, 7, 8, 7, 7, 'm');
   }
 }
 
@@ -137,16 +158,19 @@ function drawHair(grid, { hair }) {
       fill(grid, 4, 8, 3, 3, 'h');
       break;
     case 'buzz':
-      fill(grid, 5, 10, 1, 1, 'h');
-      fill(grid, 4, 11, 2, 2, 'h');
-      fill(grid, 4, 4, 3, 4, 'h');
-      fill(grid, 11, 11, 3, 4, 'h');
+      // Crâne rasé : une seule ligne de pixels sur le dessus
+      fill(grid, 5, 10, 1, 1, 's');
+      fill(grid, 4, 11, 1, 1, 'h');
+      grid[1][4] = '.';
+      grid[1][11] = '.';
       break;
     case 'bald':
+      // Presque chauve : trois petits poils au milieu du crâne
       fill(grid, 5, 10, 1, 1, 's');
-      fill(grid, 4, 4, 3, 5, 'h');
-      fill(grid, 11, 11, 3, 5, 'h');
-      grid[2][6] = 'w'; // reflet sur le crâne
+      grid[0][6] = 'h';
+      grid[0][7] = 'h';
+      grid[0][9] = 'h';
+      grid[2][5] = 'w'; // reflet sur le crâne
       break;
     case 'curly':
       [4, 5, 7, 8, 10, 11].forEach((x) => { grid[0][x] = 'h'; });
@@ -206,7 +230,9 @@ export function buildCharacter(look, { back = false } = {}) {
   drawHead(grid);
   if (back) {
     // Vu de dos : cheveux à la place du visage, capuche pour un sweat
-    fill(grid, 4, 11, 1, 7, look.hair === 'bald' ? 's' : 'h');
+    const shaved = look.hair === 'bald' || look.hair === 'buzz';
+    fill(grid, 4, 11, 1, 7, shaved ? 's' : 'h');
+    if (look.hair === 'buzz') fill(grid, 5, 10, 1, 1, 'h');
     if (look.top === 'hoodie') fill(grid, 4, 11, 8, 10, 'u');
   } else {
     drawFace(grid, look);
@@ -224,8 +250,8 @@ export function buildCharacter(look, { back = false } = {}) {
     e: look.eyes || '#1b1b2a',
     m: look.mouth || '#8a4a3a',
     b: look.beardColor || look.hairColor,
-    g: '#1b1b2a',
-    l: '#bfe3f0',
+    g: look.glassesColor || '#1b1b2a',
+    l: '#e4f6fc',
     w: look.white || '#f3efe6',
     t: look.topColor,
     u: look.topShade || look.topColor,
@@ -254,19 +280,19 @@ export const LOOKS = {
   },
   abel: {
     build: 'normal', skin: '#f0c8a8', skinShade: '#dcb090',
-    hair: 'curly', hairColor: '#5a3a22', hairLight: '#7a5232', beard: true, beardColor: '#4a2e1a', glasses: true,
+    hair: 'curly', hairColor: '#5a3a22', hairLight: '#7a5232', beard: true, beardColor: '#4a2e1a', glasses: true, glassesColor: '#a9bedb',
     top: 'tshirt', topColor: '#c8463c', pantsColor: '#2b2f4a', legsShade: '#22263c', legs: 'pants',
-    shoes: 'clown', shoeColor: '#e03a3a', shoeAccent: '#ffcf4a',
+    shoes: 'clown', shoeColor: '#ffcf4a', shoeAccent: '#e03a3a',
   },
   jerem: {
     build: 'muscular', skin: '#f0c8a8', skinShade: '#dcb090',
-    hair: 'bald', hairColor: '#6b4a2a', beard: true, beardColor: '#6b4a2a', white: '#ffe8d6',
+    hair: 'bald', hairColor: '#6b4a2a', beard: 'stubble', beardColor: '#a8805c', white: '#ffe8d6',
     top: 'tank', topColor: '#3a3a4a', topShade: '#2c2c3a', pantsColor: '#2b2f4a', legsShade: '#22263c', legs: 'pants', shoes: 'normal', shoeColor: '#f2f2f2',
   },
   nico: {
     build: 'normal', skin: '#ecc2a0', skinShade: '#d8ac8a',
     hair: 'short', hairColor: '#2a1a10',
-    top: 'tank', topColor: '#2a9d8f', topShade: '#1f7368', pantsColor: '#2b2f4a', legsShade: '#22263c', legs: 'pants', shoes: 'normal', shoeColor: '#f2f2f2',
+    top: 'tank', topColor: '#f3efe6', topShade: '#cfcbd6', pantsColor: '#2b2f4a', legsShade: '#22263c', legs: 'pants', shoes: 'normal', shoeColor: '#f2f2f2',
   },
   mother: {
     build: 'normal', skin: '#6b4430', skinShade: '#5a3826', eyes: '#f3efe6', mouth: '#4a2a1e',
@@ -275,8 +301,8 @@ export const LOOKS = {
   },
   noe: {
     build: 'slim', skin: '#f0c8a8', skinShade: '#dcb090',
-    hair: 'buzz', hairColor: '#6b5644',
-    top: 'hoodie', topColor: '#1b1b22', topShade: '#2a2a34', pantsColor: '#2b2f4a', legsShade: '#22263c', legs: 'pants', shoes: 'normal', shoeColor: '#f2f2f2',
+    hair: 'buzz', hairColor: '#4a3a2e',
+    top: 'hoodie', topColor: '#3d4150', topShade: '#2f323e', shoeAccent: '#e94f64', pantsColor: '#2b2f4a', legsShade: '#22263c', legs: 'pants', shoes: 'normal', shoeColor: '#f2f2f2',
   },
 };
 

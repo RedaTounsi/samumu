@@ -1,7 +1,7 @@
 // Écran d'intro avant chaque épreuve : en haut le pote qui t'attend, en bas Sam.
 
 import { game, formatTime } from '../game.js';
-import { drawSprite } from '../pixel.js';
+import { drawSprite, girlFrames } from '../pixel.js';
 import { character, CHARACTER_SIZE } from '../characters.js';
 import * as ui from '../ui.js';
 import { sfx } from '../audio.js';
@@ -11,6 +11,8 @@ import { DOORS, COUNTER_NAME } from '../content.js';
 const HOST_SCALE = 5;
 const SAM_SCALE = 4;
 const SLIDE_DURATION = 0.4;
+const LOLINE_PALETTE = { h: '#3b2416', s: '#e8b48a', e: '#1b1b2a', t: '#e94f64', l: '#7a2a4a', b: '#f2f2f2' };
+const LOLINE_FRAMES = girlFrames();
 const HOUSE_COLORS = { club: '#6b3fa0', kart: '#c8463c', gym: '#4a6b8a', frisbee: '#2a9d8f', bar: '#8a5a2b' };
 
 let door = null;
@@ -132,5 +134,13 @@ export const introScene = {
     const samTargetX = game.width - samWidth - 14;
     const samX = Math.round(game.width + (samTargetX - game.width) * slide);
     drawCharacter(ctx, character('sam'), samX, l.splitY + 120, SAM_SCALE, 0);
+    if (save.lolineFollows) {
+      // Loline ne quitte plus Sam
+      const lolineScale = 5;
+      const lolineHeight = LOLINE_FRAMES[0].length * lolineScale;
+      const lolineX = samX - 10 * lolineScale + 6;
+      const bob = Math.round(Math.abs(Math.sin(time * 3)) * 2);
+      drawSprite(ctx, LOLINE_FRAMES[0], LOLINE_PALETTE, lolineX, l.splitY + 120 - lolineHeight - bob, { scale: lolineScale, flip: true });
+    }
   },
 };

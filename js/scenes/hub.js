@@ -82,6 +82,13 @@ const ICONS = {
 };
 let merlinShockedUntil = 0;
 
+// Après les 6 bodycounts : Loline suit Sam partout, en marchant sur ses pas.
+const follower = { x: 0, y: 0, crumbs: [], walkTime: 0, flip: false };
+const FOLLOWER_SPEED = 66;
+let gateOpening = 1; // 0 → 1 pendant l'ouverture de la grille
+let cheerTime = 0; // Lila et Auriane sautent en applaudissant
+let lastHeroTile = null;
+
 let mapCanvas = null;
 const hero = { x: 0, y: 0, col: 0, row: 0, path: [], action: null, flip: false, walkTime: 0, stepCount: 0 };
 let cameraY = 0;
@@ -90,7 +97,14 @@ let marker = null;
 
 function tileAt(col, row) {
   if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return 'T';
-  return MAP[row][col];
+  const tile = MAP[row][col];
+  if (tile === 'a' && save.lolineFollows) return '.'; // Loline a quitté sa place pour suivre Sam
+  return tile;
+}
+
+function tileOf(letter) {
+  const row = MAP.findIndex((line) => line.includes(letter));
+  return [MAP[row].indexOf(letter), row];
 }
 
 function buildingAt(col, row) {
@@ -259,6 +273,48 @@ function placeHero(col, row) {
   hero.y = row * TILE + TILE / 2;
   hero.path = [];
   hero.action = null;
+  if (save.lolineFollows) {
+    // Loline juste à côté de Sam, sur une case libre
+    const [nCol, nRow] = walkableNeighbours(col, row).sort((a, b) => b[1] - a[1])[0] || [col, row];
+    follower.x = nCol * TILE + TILE / 2;
+    follower.y = nRow * TILE + TILE / 2;
+    follower.crumbs = [];
+  }
+}
+
+function startFollowing() {
+  const [col, row] = tileOf('a');
+  save.lolineFollows = true;
+  persist();
+  follower.x = col * TILE + TILE / 2;
+  follower.y = row * TILE + TILE / 2;
+  follower.crumbs = findPath(col, row, [[hero.col, hero.row]]) || [];
+}
+
+function updateFollower(dt) {
+  if (!save.lolineFollows) return;
+  // Elle s'arrête une case derrière Sam
+  if (follower.crumbs.length <= 1) {
+    follower.walkTime = 0;
+    return;
+  }
+  const [col, row] = follower.crumbs[0];
+  const targetX = col * TILE + TILE / 2;
+  const targetY = row * TILE + TILE / 2;
+  const dx = targetX - follower.x;
+  const dy = targetY - follower.y;
+  const distance = Math.hypot(dx, dy);
+  const step = FOLLOWER_SPEED * dt;
+  if (dx !== 0) follower.flip = dx < 0;
+  follower.walkTime += dt;
+  if (distance <= step) {
+    follower.x = targetX;
+    follower.y = targetY;
+    follower.crumbs.shift();
+  } else {
+    follower.x += (dx / distance) * step;
+    follower.y += (dy / distance) * step;
+  }
 }
 
 // Une case touchée devient soit une destination, soit une action (porte, pote, grille).
@@ -278,6 +334,12 @@ function targetFromTile(col, row) {
 
 function onTap(x, y) {
   const mapY = y + cameraY;
+  if (save.lolineFollows && Math.hypot(x - follower.x, mapY - (follower.y - 5)) < 10) {
+    hero.action = { type: 'npc', id: 'a', col: Math.floor(follower.x / TILE), row: Math.floor(follower.y / TILE) };
+    sfx.tap();
+    runAction();
+    return;
+  }
   const col = Math.floor(x / TILE);
   const row = Math.floor(mapY / TILE);
   const target = targetFromTile(col, row);
@@ -323,20 +385,30 @@ async function runAction() {
       ui.stopHeartRain();
       acrobaticsTime = -1;
     }
-    if (afterStain && gainBodycount('loline')) celebrateBodycount();
+    if (afterStain && gainBodycount('loline')) game.go('bodycount', { key: 'loline' });
   }
 
   if (action.type === 'merlin') {
     hero.flip = action.col < hero.col;
-    await ui.dialogue(MERLIN.intro.map((text) => ({ who: MERLIN.name, text })));
+    const merlinSays = (lines) => ui.dialogue(lines.map((text) => ({ who: MERLIN.name, text })), [], { voice: 'old' });
+    sfx.grumble();
+    await merlinSays(MERLIN.intro);
     const answer = await ui.askText({ who: MERLIN.name, text: MERLIN.question, placeholder: 'Ton prénom' });
-    const normalized = answer.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const name = answer.trim();
+    const normalized = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     if (MERLIN.samNames.includes(normalized)) {
       merlinShockedUntil = time + 4;
       sfx.miss();
-      await ui.dialogue(MERLIN.samAnswer.map((text) => ({ who: MERLIN.name, text })));
+      await merlinSays(MERLIN.samAnswer);
+    } else if (MERLIN.answers[normalized]) {
+      sfx.grumble();
+      await merlinSays(MERLIN.answers[normalized]);
     } else {
-      await ui.dialogue(MERLIN.otherAnswer.map((text) => ({ who: MERLIN.name, text })));
+      // Toujours la même réponse pour un même prénom, mais différente d'un prénom à l'autre
+      const pick = [...normalized].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % MERLIN.otherAnswers.length;
+      const [first, ...rest] = MERLIN.otherAnswers[pick];
+      sfx.grumble();
+      await merlinSays([`${name} ? ${first}`, ...rest]);
     }
   }
 
@@ -351,16 +423,23 @@ async function runAction() {
   }
 }
 
-function celebrateBodycount() {
-  sfx.win();
-  ui.pop(`+1 ${COUNTER_NAME}`, 'big perfect');
-  ui.setHudInfo(hudInfo());
-  if (allDone()) {
-    setTimeout(async () => {
-      sfx.gate();
-      await ui.dialogue([{ who: '', text: 'Un grondement au nord… La grille s\'est ouverte.' }]);
-    }, 900);
-  }
+// Les 6 bodycounts : la grille grince et s'ouvre, Lila et Auriane applaudissent, Loline rejoint Sam.
+async function celebrateGate() {
+  gateOpening = 0;
+  cheerTime = 3.6;
+  sfx.gateOpen();
+  setTimeout(() => sfx.clap(), 300);
+  setTimeout(() => sfx.clap(), 1300);
+  ['b', 'c'].forEach((letter, i) => {
+    const [col, row] = tileOf(letter);
+    [0, 1400].forEach((delay) => setTimeout(() => {
+      if (game.currentName === 'hub') ui.showBubble('Bravo !', col * TILE + TILE / 2, row * TILE - 12 - cameraY, 1300);
+    }, delay + i * 250));
+  });
+  startFollowing();
+  await new Promise((resolve) => setTimeout(resolve, 2000));
+  if (game.currentName !== 'hub') return;
+  await ui.dialogue([{ who: '', text: `La grille au nord s'est ouverte ! Et ${NPCS.a.name} ne te lâche plus.` }]);
 }
 
 // ---------- Boucle ----------
@@ -386,6 +465,7 @@ function updateHero(dt) {
     hero.col = col;
     hero.row = row;
     hero.path.shift();
+    if (save.lolineFollows) follower.crumbs.push([col, row]);
     hero.stepCount++;
     if (hero.stepCount % 2 === 0) sfx.step();
     if (!hero.path.length && hero.action) runAction();
@@ -415,12 +495,12 @@ function drawPerson(ctx, palette, x, y, frame, flip, frames = PERSON_FRAMES) {
 
 // Enchaînement de figures : salto, roue, petits sauts, roue dans l'autre sens.
 const ACROBATICS = [
-  { type: 'flip', duration: 0.7, spin: 1 },
-  { type: 'wheel', duration: 0.8, dir: 1 },
-  { type: 'hop', duration: 0.5 },
-  { type: 'wheel', duration: 0.8, dir: -1 },
-  { type: 'flip', duration: 0.7, spin: -1 },
-  { type: 'hop', duration: 0.4 },
+  { type: 'flip', duration: 0.9, spin: 1 },
+  { type: 'wheel', duration: 1.0, dir: 1 },
+  { type: 'hop', duration: 0.8 },
+  { type: 'wheel', duration: 1.0, dir: -1 },
+  { type: 'flip', duration: 0.9, spin: -2 },
+  { type: 'hop', duration: 0.7 },
 ];
 const ACROBATICS_CYCLE = ACROBATICS.reduce((sum, move) => sum + move.duration, 0);
 
@@ -428,9 +508,10 @@ function acrobaticPose(t) {
   let local = t % ACROBATICS_CYCLE;
   const move = ACROBATICS.find((m) => (local -= m.duration) < 0);
   const p = 1 + local / move.duration;
-  if (move.type === 'flip') return { dx: 0, dy: -Math.sin(Math.PI * p) * 16, angle: move.spin * Math.PI * 2 * p };
-  if (move.type === 'wheel') return { dx: move.dir * Math.sin(Math.PI * p) * 18, dy: -Math.sin(Math.PI * p) * 4, angle: move.dir * Math.PI * 2 * p };
-  return { dx: 0, dy: -Math.abs(Math.sin(Math.PI * 2 * p)) * 6, angle: 0 };
+  // Sauts assez hauts pour passer au-dessus de la boîte de dialogue
+  if (move.type === 'flip') return { dx: 0, dy: -Math.sin(Math.PI * p) * 75, angle: move.spin * Math.PI * 2 * p };
+  if (move.type === 'wheel') return { dx: move.dir * Math.sin(Math.PI * p) * 28, dy: -Math.sin(Math.PI * p) * 55, angle: move.dir * Math.PI * 2 * p };
+  return { dx: 0, dy: -Math.abs(Math.sin(Math.PI * 2 * p)) * 45, angle: 0 };
 }
 
 function drawAcrobat(ctx, letter, x, y) {
@@ -462,12 +543,14 @@ function drawMerlin(ctx, x, y) {
 function updateHearts(dt) {
   for (const letter of NPC_LETTERS) {
     if (!NPCS[letter].hearts) continue;
-    const row = MAP.findIndex((line) => line.includes(letter));
-    const col = MAP[row].indexOf(letter);
+    const [col, row] = tileOf(letter);
+    const following = letter === 'a' && save.lolineFollows;
+    const baseX = following ? follower.x : col * TILE + TILE / 2;
+    const baseY = following ? follower.y - TILE / 2 : row * TILE;
     if (Math.random() < dt * 2.2) {
       floatingHearts.push({
-        x: col * TILE + TILE / 2 + (Math.random() - 0.5) * 14,
-        y: row * TILE,
+        x: baseX + (Math.random() - 0.5) * 14,
+        y: baseY,
         life: 0,
         duration: 1.4 + Math.random() * 0.6,
         sway: Math.random() * Math.PI * 2,
@@ -506,8 +589,20 @@ function drawGate(ctx) {
   ctx.fillRect(x + TILE, y - 4, 2, TILE + 4);
   if (allDone()) {
     const pulse = 0.5 + Math.sin(time * 4) * 0.25;
-    ctx.fillStyle = `rgba(255, 207, 74, ${pulse})`;
+    ctx.fillStyle = `rgba(255, 207, 74, ${pulse * gateOpening})`;
     ctx.fillRect(x, y, TILE, TILE);
+    if (gateOpening < 1) {
+      // Les barreaux remontent dans le mur
+      const lift = Math.round(gateOpening * TILE);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, TILE, TILE);
+      ctx.clip();
+      ctx.fillStyle = '#9b97ad';
+      for (let bar = 1; bar < TILE; bar += 3) ctx.fillRect(x + bar, y - lift, 1, TILE);
+      ctx.fillRect(x, y + 3 - lift, TILE, 1);
+      ctx.restore();
+    }
   } else {
     ctx.fillStyle = '#1a1826';
     ctx.fillRect(x, y, TILE, TILE);
@@ -547,8 +642,15 @@ function hudInfo() {
 
 export const hubScene = {
   async enter(params) {
+    // Épreuve gagnée pour la première fois : d'abord l'écran du bodycount
+    if (params.justFinished) {
+      game.go('bodycount', { door: params.door });
+      return;
+    }
     if (!mapCanvas) mapCanvas = buildMapCanvas();
-    if (params.door) {
+    if (params.afterBodycount && !params.door && lastHeroTile) {
+      placeHero(lastHeroTile[0], lastHeroTile[1]);
+    } else if (params.door) {
       const building = buildingByDoor(params.door);
       placeHero(building.doorCol, building.doorRow + 1);
     } else {
@@ -563,13 +665,15 @@ export const hubScene = {
       await ui.dialogue(INTRO);
       save.seenIntro = true;
       persist();
-    } else if (params.justFinished && allDone()) {
-      sfx.gate();
-      await ui.dialogue([{ who: '', text: 'Un grondement au nord… La grille s\'est ouverte.' }]);
+    } else if (allDone() && !save.lolineFollows) {
+      await celebrateGate();
     }
   },
 
   exit() {
+    lastHeroTile = [hero.col, hero.row];
+    acrobaticsTime = -1;
+    ui.stopHeartRain();
     ui.hideHud();
   },
 
@@ -581,6 +685,9 @@ export const hubScene = {
   update(dt) {
     time += dt;
     updateHero(dt);
+    updateFollower(dt);
+    gateOpening = Math.min(1, gateOpening + dt / 1.3);
+    cheerTime = Math.max(0, cheerTime - dt);
     updateHearts(dt);
     if (acrobaticsTime >= 0) acrobaticsTime += dt;
     updateCamera(dt);
@@ -602,14 +709,26 @@ export const hubScene = {
         const y = row * TILE + TILE / 2;
         if (tile === 'm') people.push({ y, draw: () => drawMerlin(ctx, x, y - cameraY) });
         if (!NPC_LETTERS.includes(tile)) continue;
+        if (tile === 'a' && save.lolineFollows) continue;
+        const cheering = cheerTime > 0 && (tile === 'b' || tile === 'c');
+        const cheerY = cheering ? y - Math.round(Math.abs(Math.sin(time * 10 + (tile === 'c' ? 1 : 0))) * 6) : y;
         const acrobat = acrobaticsTime >= 0 && NPCS[tile].hearts;
         people.push({
           y,
           draw: () => (acrobat
             ? drawAcrobat(ctx, tile, x, y - cameraY)
-            : drawPerson(ctx, NPC_PALETTES[tile], x, y - cameraY, idleFrame, hero.x < x, NPC_FRAMES[tile])),
+            : drawPerson(ctx, NPC_PALETTES[tile], x, cheerY - cameraY, idleFrame, hero.x < x, NPC_FRAMES[tile])),
         });
       }
+    }
+    if (save.lolineFollows) {
+      const followerFrame = follower.walkTime > 0 ? Math.floor(follower.walkTime * 8) % 2 : idleFrame;
+      people.push({
+        y: follower.y,
+        draw: () => (acrobaticsTime >= 0
+          ? drawAcrobat(ctx, 'a', follower.x, follower.y - cameraY)
+          : drawPerson(ctx, NPC_PALETTES.a, follower.x, follower.y - cameraY, followerFrame, follower.flip, NPC_FRAMES.a)),
+      });
     }
     const heroFrame = hero.path.length ? Math.floor(hero.walkTime * 8) % 2 : 0;
     people.push({ y: hero.y, draw: () => drawPerson(ctx, HERO_PALETTE, hero.x, hero.y - cameraY, heroFrame, hero.flip) });

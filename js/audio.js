@@ -117,6 +117,31 @@ export const sfx = {
   tap() { tone({ freq: 660, type: 'square', volume: 0.06, release: 0.05 }); },
   select() { tone({ freq: 520, endFreq: 780, type: 'square', volume: 0.08, release: 0.08 }); },
   talk() { tone({ freq: 300 + Math.random() * 80, type: 'square', volume: 0.025, release: 0.03 }); },
+  // Voix de papy : grave, un peu chevrotante
+  oldTalk() {
+    const freq = 95 + Math.random() * 35;
+    tone({ freq, endFreq: freq * 0.9, type: 'sawtooth', volume: 0.05, attack: 0.01, release: 0.07 });
+  },
+  grumble() {
+    const t = now();
+    tone({ freq: 110, endFreq: 80, type: 'sawtooth', time: t, volume: 0.08, attack: 0.05, release: 0.45 });
+    tone({ freq: 118, endFreq: 86, type: 'sawtooth', time: t + 0.03, volume: 0.05, attack: 0.05, release: 0.4 });
+    noise({ time: t, volume: 0.05, release: 0.4, filterType: 'lowpass', filterFreq: 400 });
+  },
+  clap() {
+    const t = now();
+    for (let i = 0; i < 6; i++) noise({ time: t + i * 0.16 + Math.random() * 0.04, volume: 0.18, release: 0.05, filterType: 'bandpass', filterFreq: 1500 });
+  },
+  boing() { tone({ freq: 140, endFreq: 260, type: 'triangle', volume: 0.12, release: 0.15 }); },
+  gateOpen() {
+    const t = now();
+    // Grincement métallique qui monte, puis le choc de la grille en butée
+    tone({ freq: 180, endFreq: 260, type: 'sawtooth', time: t, volume: 0.06, attack: 0.1, release: 1.1 });
+    tone({ freq: 190, endFreq: 275, type: 'square', time: t + 0.05, volume: 0.03, attack: 0.1, release: 1.0 });
+    noise({ time: t, volume: 0.05, release: 1.2, filterType: 'bandpass', filterFreq: 900 });
+    noise({ time: t + 1.25, volume: 0.3, release: 0.25, filterType: 'bandpass', filterFreq: 2200 });
+    tone({ freq: 1700, endFreq: 1600, type: 'triangle', time: t + 1.25, volume: 0.08, release: 0.6 });
+  },
   step() { noise({ volume: 0.03, release: 0.03, filterType: 'lowpass', filterFreq: 900 }); },
   hit(perfect) {
     tone({ freq: perfect ? 1046 : 784, type: 'square', volume: 0.08, release: 0.07 });

@@ -1,7 +1,7 @@
 // Chez Sam : le salon avec sa mère, et la chapelle derrière la porte.
 
 import { game } from '../game.js';
-import { drawSprite } from '../pixel.js';
+import { drawSprite, GIRL_FRAMES, girlFrames } from '../pixel.js';
 import { character, CHARACTER_SIZE } from '../characters.js';
 import * as ui from '../ui.js';
 import { sfx } from '../audio.js';
@@ -12,12 +12,45 @@ const SCALE = 3;
 const PERSON_WIDTH = CHARACTER_SIZE.width * SCALE;
 const PERSON_HEIGHT = CHARACTER_SIZE.height * SCALE;
 const WALK_SPEED = 75;
+// La maman comme dans la première version : sprite simple agrandi, avec un chignon.
+const MOTHER_PALETTE = { h: '#1b1210', s: '#6b4430', e: '#f3efe6', t: '#c0392b', l: '#c0392b', b: '#2a1a14' };
+const MOTHER_SCALE = 4;
+const MOTHER_WIDTH = GIRL_FRAMES[0][0].length * MOTHER_SCALE;
+const MOTHER_HEIGHT = GIRL_FRAMES[0].length * MOTHER_SCALE;
 
 let time = 0;
 let motherLineIndex = 0;
 let motherBounce = 0;
 let stainSparkle = 0;
 const hero = { x: 0, y: 0, targetX: 0, targetY: 0, flip: false, onArrive: null };
+
+// Une fois les 6 bodycounts : Loline suit Sam aussi dans la maison
+const LOLINE_PALETTE = { h: '#3b2416', s: '#e8b48a', e: '#1b1b2a', t: '#e94f64', l: '#7a2a4a', b: '#f2f2f2' };
+const LOLINE_FRAMES = girlFrames();
+const LOLINE_SCALE = 5;
+const loline = { x: 0, y: 0 };
+
+function placeLoline() {
+  loline.x = hero.x - 30;
+  loline.y = hero.y;
+}
+
+function updateLoline(dt) {
+  const targetX = hero.x + (hero.flip ? 30 : -30);
+  const blend = Math.min(1, dt * 3);
+  loline.x += (targetX - loline.x) * blend;
+  loline.y += (hero.y - 2 - loline.y) * blend;
+}
+
+function lolineEntry(ctx) {
+  if (!save.lolineFollows) return [];
+  const height = LOLINE_FRAMES[0].length * LOLINE_SCALE;
+  const frame = Math.floor(time * 2) % 2;
+  return [{
+    y: loline.y,
+    draw: () => drawSprite(ctx, LOLINE_FRAMES[frame], LOLINE_PALETTE, Math.round(loline.x - 25), Math.round(loline.y - height), { scale: LOLINE_SCALE, flip: hero.x < loline.x }),
+  }];
+}
 
 function isInside(x, y, rect, margin = 0) {
   return x >= rect.x - margin && x <= rect.x + rect.w + margin && y >= rect.y - margin && y <= rect.y + rect.h + margin;
@@ -84,7 +117,7 @@ function houseLayout() {
   return {
     wallBottom,
     door: { x: 120, y: wallBottom - 72, w: 38, h: 72 },
-    mother: { x: motherX - PERSON_WIDTH / 2, y: motherFeet - PERSON_HEIGHT, w: PERSON_WIDTH, h: PERSON_HEIGHT },
+    mother: { x: motherX - MOTHER_WIDTH / 2, y: motherFeet - MOTHER_HEIGHT, w: MOTHER_WIDTH, h: MOTHER_HEIGHT },
     motherX,
     motherFeet,
     floor: { top: wallBottom + 12, bottom: game.height - 10 },
@@ -171,7 +204,12 @@ function drawChapelDoor(ctx, l) {
 
 function drawMother(ctx, l) {
   const jump = motherBounce > 0 ? Math.round(Math.sin((motherBounce / 0.3) * Math.PI) * 5) : 0;
-  drawPerson(ctx, 'mother', l.motherX, l.motherFeet, { bob: jump, flip: hero.x < l.motherX });
+  const frame = Math.floor(time * 1.5) % 2;
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.fillRect(l.mother.x + 4, l.motherFeet - 2, MOTHER_WIDTH - 8, 4);
+  drawSprite(ctx, GIRL_FRAMES[frame], MOTHER_PALETTE, l.mother.x, l.mother.y - jump, { scale: MOTHER_SCALE, flip: hero.x < l.motherX });
+  ctx.fillStyle = MOTHER_PALETTE.h;
+  ctx.fillRect(l.mother.x + 14, l.mother.y - 6 - jump, 12, 6); // chignon
   // Bulle « … » pour donner envie de lui parler
   const bubbleX = l.motherX + 18;
   const bubbleY = l.mother.y - 14 + Math.round(Math.sin(time * 3) * 2);
@@ -202,6 +240,7 @@ export const houseScene = {
     hero.x = fromChapel ? l.door.x + l.door.w / 2 : 110;
     hero.y = fromChapel ? l.floor.top + 4 : game.height - 30;
     walkTo(hero.x, fromChapel ? l.floor.top + 24 : hero.y);
+    placeLoline();
     ui.showHud({ title: DOORS[6].name, info: '', onBack: () => game.go('hub', { door: '6' }) });
   },
 
@@ -231,6 +270,7 @@ export const houseScene = {
     time += dt;
     motherBounce = Math.max(0, motherBounce - dt);
     if (!ui.isBusy()) updateWalk(dt);
+    updateLoline(dt);
   },
 
   draw(ctx) {
@@ -241,6 +281,7 @@ export const houseScene = {
     const people = [
       { y: l.motherFeet, draw: () => drawMother(ctx, l) },
       { y: hero.y, draw: () => drawPerson(ctx, 'sam', hero.x, hero.y, { flip: hero.flip, bob: heroBob() }) },
+      ...lolineEntry(ctx),
     ];
     people.sort((a, b) => a.y - b.y).forEach((person) => person.draw());
   },
@@ -255,6 +296,7 @@ function chapelLayout() {
   return {
     wallBottom,
     stain: { x: game.width / 2 - 14, y: wallBottom + 62, w: 28, h: 14 },
+    floor: { top: wallBottom + 18, bottom: game.height - 10 },
   };
 }
 
@@ -394,6 +436,10 @@ async function inspectStain() {
 export const chapelScene = {
   enter() {
     time = 0;
+    hero.x = game.width - 40;
+    hero.y = game.height - 20;
+    walkTo(hero.x, game.height - 40);
+    placeLoline();
     ui.showHud({ title: CHAPEL.door, info: '', onBack: () => game.go('house', { from: 'chapel' }) });
   },
 
@@ -403,18 +449,30 @@ export const chapelScene = {
 
   pointerDown(x, y) {
     if (ui.isBusy()) return;
-    if (isInside(x, y, chapelLayout().stain, 14)) inspectStain();
+    const l = chapelLayout();
+    if (isInside(x, y, l.stain, 14)) {
+      walkTo(l.stain.x - 12, l.stain.y + l.stain.h + 4, inspectStain);
+      return;
+    }
+    sfx.tap();
+    walkTo(Math.min(game.width - 16, Math.max(16, x)), Math.min(l.floor.bottom, Math.max(l.floor.top, y)));
   },
 
   update(dt) {
     time += dt;
     stainSparkle = Math.max(0, stainSparkle - dt * 1.5);
+    if (!ui.isBusy()) updateWalk(dt);
+    updateLoline(dt);
   },
 
   draw(ctx) {
     const l = chapelLayout();
     drawChapelRoom(ctx, l);
-    drawStain(ctx, l);
-    drawPerson(ctx, 'sam', 36, game.height - 24);
+    drawStain(ctx, l); // au sol, donc toujours sous Sam
+    const people = [
+      { y: hero.y, draw: () => drawPerson(ctx, 'sam', hero.x, hero.y, { flip: hero.flip, bob: heroBob() }) },
+      ...lolineEntry(ctx),
+    ];
+    people.sort((a, b) => a.y - b.y).forEach((person) => person.draw());
   },
 };

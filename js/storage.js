@@ -9,6 +9,7 @@ const defaults = {
   done: Object.fromEntries(BODYCOUNT_KEYS.map((key) => [key, false])),
   best: { club: 0, kart: null, gym: 0, frisbee: null, bar: 0 },
   stainFound: false,
+  lolineFollows: false,
   seenIntro: false,
 };
 
@@ -52,6 +53,7 @@ export function gainBodycount(key) {
 export function resetProgress() {
   save.done = { ...defaults.done };
   save.stainFound = false;
+  save.lolineFollows = false;
   save.seenIntro = false;
   persist();
 }
