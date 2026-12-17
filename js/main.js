@@ -8,6 +8,9 @@ import { rhythmScene } from './scenes/rhythm.js';
 import { kartScene } from './scenes/kart.js';
 import { benchScene } from './scenes/bench.js';
 import { endingScene } from './scenes/ending.js';
+import { houseScene, chapelScene } from './scenes/rooms.js';
+import { barScene } from './scenes/bar.js';
+import { frisbeeScene } from './scenes/frisbee.js';
 import { HERO_NAME } from './content.js';
 import { allDone, resetProgress } from './storage.js';
 
@@ -16,7 +19,17 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 game.canvas = canvas;
 game.ctx = ctx;
-game.scenes = { hub: hubScene, rhythm: rhythmScene, kart: kartScene, bench: benchScene, ending: endingScene };
+game.scenes = {
+  hub: hubScene,
+  rhythm: rhythmScene,
+  kart: kartScene,
+  bench: benchScene,
+  frisbee: frisbeeScene,
+  bar: barScene,
+  house: houseScene,
+  chapel: chapelScene,
+  ending: endingScene,
+};
 
 // ---------- Taille : largeur logique fixe, hauteur selon l'écran ----------
 
@@ -107,8 +120,8 @@ async function start() {
     const choice = await ui.showScreen({
       title: HERO_NAME,
       body: finished
-        ? 'Les trois sceaux sont à toi.\n<strong>La grille est ouverte.</strong>'
-        : 'Trois épreuves. Une grille à ouvrir.\n<strong>Monte le son.</strong>',
+        ? 'Les 6 bodycounts sont à toi.\n<strong>La grille est ouverte.</strong>'
+        : '6 bodycounts. Une grille à ouvrir.\n<strong>Monte le son.</strong>',
       buttons: finished
         ? [{ label: 'Continuer', value: 'play', primary: true }, { label: 'Nouvelle partie', value: 'new' }]
         : [{ label: 'Jouer', value: 'play', primary: true }],

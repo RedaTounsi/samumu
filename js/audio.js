@@ -121,6 +121,10 @@ export const sfx = {
     const t = now();
     [392, 330, 262].forEach((freq, i) => tone({ freq, type: 'triangle', time: t + i * 0.16, volume: 0.16, release: 0.25 }));
   },
+  gulp() { tone({ freq: 180, endFreq: 110, type: 'sine', volume: 0.18, release: 0.1 }); },
+  hmm() { tone({ freq: 220, endFreq: 330, type: 'triangle', volume: 0.2, attack: 0.02, release: 0.3 }); },
+  whoosh() { noise({ volume: 0.12, release: 0.25, filterType: 'bandpass', filterFreq: 1200 }); },
+  catchDisc() { tone({ freq: 880, type: 'square', volume: 0.08, release: 0.06 }); noise({ volume: 0.1, release: 0.05, filterType: 'bandpass', filterFreq: 2500 }); },
   gate() {
     const t = now();
     [262, 330, 392, 523, 659, 784, 1046].forEach((freq, i) => tone({ freq, type: 'triangle', time: t + i * 0.07, volume: 0.12, release: 0.3 }));

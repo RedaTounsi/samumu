@@ -101,6 +101,46 @@ export function dialogue(lines, choices = []) {
   });
 }
 
+// ---------- Question avec réponse au clavier ----------
+
+export function askText({ who, text, placeholder = '' }) {
+  return new Promise((resolve) => {
+    const root = $('#dialog');
+    root.querySelector('.dialog-who').textContent = who;
+    root.querySelector('.dialog-text').textContent = text;
+    root.querySelector('.dialog-next').hidden = true;
+    const choicesEl = root.querySelector('.dialog-choices');
+    choicesEl.innerHTML = '';
+
+    const form = document.createElement('form');
+    form.className = 'dialog-form';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.placeholder = placeholder;
+    input.autocomplete = 'off';
+    input.maxLength = 24;
+    const button = makeButton({ label: 'Valider', primary: true }, () => form.requestSubmit());
+    button.type = 'submit';
+    form.append(input, button);
+    choicesEl.append(form);
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (!input.value.trim()) {
+        input.focus();
+        return;
+      }
+      root.hidden = true;
+      dialogOpen = false;
+      resolve(input.value);
+    });
+
+    dialogOpen = true;
+    root.hidden = false;
+    input.focus();
+  });
+}
+
 // ---------- Écran plein (titre, résultats, fin) ----------
 // body est du HTML déjà échappé par l'appelant.
 
@@ -133,7 +173,7 @@ export function closeScreen(value) {
 export async function confirmNewGame() {
   const choice = await showScreen({
     title: 'Nouvelle partie ?',
-    body: 'Les trois sceaux repartent à zéro et la grille se referme.\n<strong>Tes records sont gardés.</strong>',
+    body: 'Les bodycounts repartent à zéro et la grille se referme.\n<strong>Tes records sont gardés.</strong>',
     buttons: [
       { label: 'Recommencer', value: true, primary: true },
       { label: 'Annuler', value: false },
@@ -247,7 +287,23 @@ export function showAction(label, onPress) {
   actionHandler = onPress;
 }
 
+// Bouton qu'on maintient : onChange(true) à l'appui, onChange(false) au relâchement.
+export function showHoldAction(label, onChange) {
+  const button = $('#action-btn');
+  button.textContent = label;
+  button.hidden = false;
+  actionHandler = () => onChange(true);
+  const release = () => onChange(false);
+  button.onpointerup = release;
+  button.onpointercancel = release;
+  button.onpointerleave = release;
+}
+
 export function hideAction() {
+  const button = $('#action-btn');
+  button.onpointerup = null;
+  button.onpointercancel = null;
+  button.onpointerleave = null;
   $('#action-btn').hidden = true;
   actionHandler = null;
 }

@@ -2,9 +2,13 @@
 
 const STORAGE_KEY = 'samumu-save-v1';
 
+// Les 6 bodycounts : 4 maisons, le bar, Loline.
+export const BODYCOUNT_KEYS = ['club', 'kart', 'gym', 'frisbee', 'bar', 'loline'];
+
 const defaults = {
-  done: { club: false, kart: false, gym: false },
-  best: { club: 0, kart: null, gym: 0 },
+  done: Object.fromEntries(BODYCOUNT_KEYS.map((key) => [key, false])),
+  best: { club: 0, kart: null, gym: 0, frisbee: null, bar: 0 },
+  stainFound: false,
   seenIntro: false,
 };
 
@@ -12,7 +16,7 @@ function load() {
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
     return {
-      ...defaults,
+      ...structuredClone(defaults),
       ...stored,
       done: { ...defaults.done, ...stored.done },
       best: { ...defaults.best, ...stored.best },
@@ -32,13 +36,26 @@ export function persist() {
   }
 }
 
-// Nouvelle partie : les sceaux et l'intro repartent à zéro, les records restent.
+export function bodycount() {
+  return BODYCOUNT_KEYS.filter((key) => save.done[key]).length;
+}
+
+// Renvoie true si c'est un nouveau bodycount.
+export function gainBodycount(key) {
+  if (save.done[key]) return false;
+  save.done[key] = true;
+  persist();
+  return true;
+}
+
+// Nouvelle partie : bodycounts, tâche et intro repartent à zéro, les records restent.
 export function resetProgress() {
   save.done = { ...defaults.done };
+  save.stainFound = false;
   save.seenIntro = false;
   persist();
 }
 
 export function allDone() {
-  return save.done.club && save.done.kart && save.done.gym;
+  return bodycount() === BODYCOUNT_KEYS.length;
 }

@@ -1,19 +1,20 @@
 // La carte vue de dessus : on touche une case pour s'y rendre, une porte pour entrer.
 
 import { game, formatTime } from '../game.js';
-import { drawSprite, PERSON_FRAMES, GIRL_FRAMES, HERO_PALETTE, HEART, hash } from '../pixel.js';
+import { drawSprite, PERSON_FRAMES, GIRL_FRAMES, MERLIN_FRAMES, MERLIN_PALETTE, HERO_PALETTE, HEART, hash } from '../pixel.js';
 import * as ui from '../ui.js';
 import { sfx } from '../audio.js';
-import { save, persist, allDone } from '../storage.js';
-import { INTRO, NPCS, DOORS, GATE_CLOSED } from '../content.js';
+import { save, persist, allDone, bodycount, gainBodycount, BODYCOUNT_KEYS } from '../storage.js';
+import { INTRO, NPCS, DOORS, GATE_CLOSED, MERLIN, COUNTER_NAME } from '../content.js';
 
 const TILE = 14;
 
-// T arbre, . herbe, = chemin, f fleurs, ~ eau, R toit, W mur, 1-3 portes, G grille, a-c filles, S départ
+// T arbre, . herbe, = chemin, f fleurs, ~ eau, R toit, W mur, 1-6 portes, G grille,
+// a-c filles, m Merlin, S départ
 const MAP = [
   'TTTTTTTTTTTTT',
   'TTTTTTGTTTTTT',
-  'Tf...===...fT',
+  'Tm...===...fT',
   'T...=====...T',
   'T...=...=...T',
   'TRRR=RRR=RRRT',
@@ -21,13 +22,18 @@ const MAP = [
   'TW1W=W2W=W3WT',
   'T.=.=.=.=.=.T',
   'T.=========.T',
+  'Tf.b..=..c..T',
+  'T....===....T',
+  'T...=====...T',
+  'TRRR=RRR=RRRT',
+  'TRRR=RRR=RRRT',
+  'TW4W=W5W=W6WT',
+  'T.=.=.=.=.=.T',
+  'T.=========.T',
   'T.....=.....T',
-  'Tf.b..=.....T',
-  'T.....=..c.fT',
   'T..~~.=.....T',
   'T.~~~~=..f..T',
-  'T..~~.=.....T',
-  'T...a.=.....T',
+  'T..~~a=.....T',
   'Tf....=....fT',
   'T.....S.....T',
   'TTTTTTTTTTTTT',
@@ -39,13 +45,16 @@ const WALKABLE = new Set(['.', '=', 'f', 'S']);
 const DIRECTIONS = [[0, 1], [1, 0], [-1, 0], [0, -1]];
 const HERO_SPEED = 58;
 
-const BUILDINGS = {
-  club: { doorCol: 2, roof: '#6b3fa0', roofDark: '#4f2d78', icon: 'note' },
-  kart: { doorCol: 6, roof: '#c8463c', roofDark: '#93302a', icon: 'flag' },
-  gym: { doorCol: 10, roof: '#4a6b8a', roofDark: '#344d66', icon: 'dumbbell' },
-};
-const DOOR_ROW = 7;
-const DOOR_NUMBER = { club: '1', kart: '2', gym: '3' };
+// Chaque bâtiment : 3 cases de large, porte au milieu de la rangée du bas.
+const BUILDINGS = [
+  { door: '1', key: 'club', doorCol: 2, doorRow: 7, roof: '#6b3fa0', roofDark: '#4f2d78', icon: 'note' },
+  { door: '2', key: 'kart', doorCol: 6, doorRow: 7, roof: '#c8463c', roofDark: '#93302a', icon: 'flag' },
+  { door: '3', key: 'gym', doorCol: 10, doorRow: 7, roof: '#4a6b8a', roofDark: '#344d66', icon: 'dumbbell' },
+  { door: '4', key: 'frisbee', doorCol: 2, doorRow: 15, roof: '#2a9d8f', roofDark: '#1f7368', icon: 'disc' },
+  { door: '5', key: 'bar', doorCol: 6, doorRow: 15, roof: '#8a5a2b', roofDark: '#6b4220', icon: 'glass' },
+  { door: '6', key: 'home', doorCol: 10, doorRow: 15, roof: '#d9822b', roofDark: '#a8621e', icon: 'house' },
+];
+const DOOR_TILES = BUILDINGS.map((building) => building.door).join('');
 
 // a Loline, b Lila, c Auriane
 const NPC_LETTERS = ['a', 'b', 'c'];
@@ -60,24 +69,29 @@ const ICONS = {
   note: ['...kk', '...kk', '...k.', '...k.', '.kkk.', 'kkkk.', '.kk..'],
   flag: ['kwkwk', 'wkwkw', 'kwkwk', 'k....', 'k....', 'k....', 'k....'],
   dumbbell: ['.....', 'k...k', 'k...k', 'kkkkk', 'k...k', 'k...k', '.....'],
+  disc: ['.....', '.....', '.kkk.', 'kkwkk', '.kkk.', '.....', '.....'],
+  glass: ['k...k', 'k...k', 'kwwwk', 'kwwwk', '.kwk.', '..k..', '.kkk.'],
+  house: ['..k..', '.kkk.', 'kkkkk', '.k.k.', '.k.k.', '.kkk.', '.....'],
 };
+let merlinShockedUntil = 0;
 
 let mapCanvas = null;
 const hero = { x: 0, y: 0, col: 0, row: 0, path: [], action: null, flip: false, walkTime: 0, stepCount: 0 };
 let cameraY = 0;
 let time = 0;
 let marker = null;
-let gateGlow = 0;
 
 function tileAt(col, row) {
   if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return 'T';
   return MAP[row][col];
 }
 
-function buildingOfCol(col) {
-  if (col <= 3) return 'club';
-  if (col <= 7) return 'kart';
-  return 'gym';
+function buildingAt(col, row) {
+  return BUILDINGS.find((b) => Math.abs(col - b.doorCol) <= 1 && row <= b.doorRow && row >= b.doorRow - 2);
+}
+
+function buildingByDoor(door) {
+  return BUILDINGS.find((b) => b.door === door);
 }
 
 // ---------- Rendu de la carte (une seule fois) ----------
@@ -136,7 +150,7 @@ function drawWater(g, x, y) {
 }
 
 function drawRoof(g, x, y, col, row) {
-  const building = BUILDINGS[buildingOfCol(col)];
+  const building = buildingAt(col, row);
   g.fillStyle = building.roof;
   g.fillRect(x, y, TILE, TILE);
   g.fillStyle = building.roofDark;
@@ -175,7 +189,7 @@ function drawTile(g, tile, x, y, col, row) {
     case '~': return drawWater(g, x, y);
     case 'R': return drawRoof(g, x, y, col, row);
     case 'W': return drawWall(g, x, y);
-    case '1': case '2': case '3': return drawDoor(g, x, y);
+    case '1': case '2': case '3': case '4': case '5': case '6': return drawDoor(g, x, y);
     default: return drawGrass(g, x, y, col, row);
   }
 }
@@ -244,12 +258,12 @@ function placeHero(col, row) {
 function targetFromTile(col, row) {
   const tile = tileAt(col, row);
   if (WALKABLE.has(tile)) return { goals: [[col, row]], action: null };
-  if ('123'.includes(tile)) return { goals: [[col, row + 1]], action: { type: 'door', number: tile } };
-  if ((tile === 'R' || tile === 'W') && row >= 5 && row <= DOOR_ROW) {
-    const building = buildingOfCol(col);
-    const doorCol = BUILDINGS[building].doorCol;
-    return { goals: [[doorCol, DOOR_ROW + 1]], action: { type: 'door', number: DOOR_NUMBER[building] } };
+  if (DOOR_TILES.includes(tile)) return { goals: [[col, row + 1]], action: { type: 'door', number: tile } };
+  if (tile === 'R' || tile === 'W') {
+    const building = buildingAt(col, row);
+    if (building) return { goals: [[building.doorCol, building.doorRow + 1]], action: { type: 'door', number: building.door } };
   }
+  if (tile === 'm') return { goals: walkableNeighbours(col, row), action: { type: 'merlin', col, row } };
   if (NPC_LETTERS.includes(tile)) return { goals: walkableNeighbours(col, row), action: { type: 'npc', id: tile, col, row } };
   if (tile === 'G') return { goals: [[col, row + 1]], action: { type: 'gate' } };
   return null;
@@ -282,6 +296,8 @@ function bestText(key) {
   if (key === 'club') return best ? `${best} % de précision` : '';
   if (key === 'kart') return best ? formatTime(best) : '';
   if (key === 'gym') return best ? `${best} kg` : '';
+  if (key === 'frisbee') return best !== null ? `victoire en n'encaissant que ${best} point${best > 1 ? 's' : ''}` : '';
+  if (key === 'bar') return best ? `${best} verres` : '';
   return '';
 }
 
@@ -293,7 +309,7 @@ async function runAction() {
   if (action.type === 'door') {
     const door = DOORS[action.number];
     const best = bestText(door.key);
-    const status = save.done[door.key] ? 'Sceau obtenu.' : '';
+    const status = door.counts !== false && save.done[door.key] ? `${COUNTER_NAME} obtenu.` : '';
     const extra = [status, best && `Record : ${best}`].filter(Boolean).join('  ·  ');
     const choice = await ui.dialogue(
       [{ who: door.name, text: door.text + (extra ? `\n${extra}` : '') }],
@@ -305,20 +321,48 @@ async function runAction() {
   if (action.type === 'npc') {
     const npc = NPCS[action.id];
     hero.flip = action.col < hero.col;
+    const afterStain = npc.linesAfterStain && save.stainFound;
+    const lines = afterStain ? npc.linesAfterStain : npc.lines;
     if (npc.hearts) ui.startHeartRain();
-    await ui.dialogue(npc.lines.map((text) => ({ who: npc.name, text })));
+    await ui.dialogue(lines.map((text) => ({ who: npc.name, text })));
     if (npc.hearts) ui.stopHeartRain();
+    if (afterStain && gainBodycount('loline')) celebrateBodycount();
+  }
+
+  if (action.type === 'merlin') {
+    hero.flip = action.col < hero.col;
+    await ui.dialogue(MERLIN.intro.map((text) => ({ who: MERLIN.name, text })));
+    const answer = await ui.askText({ who: MERLIN.name, text: MERLIN.question, placeholder: 'Ton prénom' });
+    const normalized = answer.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (MERLIN.samNames.includes(normalized)) {
+      merlinShockedUntil = time + 4;
+      sfx.miss();
+      await ui.dialogue(MERLIN.samAnswer.map((text) => ({ who: MERLIN.name, text })));
+    } else {
+      await ui.dialogue(MERLIN.otherAnswer.map((text) => ({ who: MERLIN.name, text })));
+    }
   }
 
   if (action.type === 'gate') {
     if (allDone()) {
       sfx.gate();
-      await ui.dialogue([{ who: '', text: 'Les trois sceaux brillent. La grille s\'ouvre.' }]);
+      await ui.dialogue([{ who: '', text: `${BODYCOUNT_KEYS.length} ${COUNTER_NAME.toLowerCase()}s. La grille s'ouvre.` }]);
       game.go('ending');
     } else {
-      const count = Object.values(save.done).filter(Boolean).length;
-      await ui.dialogue([{ who: '', text: `${GATE_CLOSED} (${count}/3)` }]);
+      await ui.dialogue([{ who: '', text: `${GATE_CLOSED} (${bodycount()}/${BODYCOUNT_KEYS.length})` }]);
     }
+  }
+}
+
+function celebrateBodycount() {
+  sfx.win();
+  ui.pop(`+1 ${COUNTER_NAME}`, 'big perfect');
+  ui.setHudInfo(hudInfo());
+  if (allDone()) {
+    setTimeout(async () => {
+      sfx.gate();
+      await ui.dialogue([{ who: '', text: 'Un grondement au nord… La grille s\'est ouverte.' }]);
+    }, 900);
   }
 }
 
@@ -366,9 +410,23 @@ function updateCamera(dt, instant = false) {
 }
 
 function drawPerson(ctx, palette, x, y, frame, flip, frames = PERSON_FRAMES) {
+  const sprite = frames[frame];
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
   ctx.fillRect(Math.round(x - 4), Math.round(y + 5), 8, 2);
-  drawSprite(ctx, frames[frame], palette, x - 5, y + TILE / 2 - 14, { flip });
+  drawSprite(ctx, sprite, palette, x - 5, y + TILE / 2 - sprite.length - 1, { flip });
+}
+
+function drawMerlin(ctx, x, y) {
+  const shocked = time < merlinShockedUntil;
+  drawPerson(ctx, MERLIN_PALETTE, x, y, shocked ? 1 : 0, hero.x < x, MERLIN_FRAMES);
+  if (shocked) {
+    const bubbleY = Math.round(y - 22 - Math.abs(Math.sin(time * 8)) * 2);
+    ctx.fillStyle = '#f3efe6';
+    ctx.fillRect(x - 3, bubbleY, 6, 9);
+    ctx.fillStyle = '#e94f64';
+    ctx.fillRect(x - 1, bubbleY + 1, 2, 4);
+    ctx.fillRect(x - 1, bubbleY + 6, 2, 2);
+  }
 }
 
 // Petits cœurs qui montent autour des filles marquées « hearts ».
@@ -401,10 +459,9 @@ function drawHearts(ctx) {
   ctx.globalAlpha = 1;
 }
 
-function drawIconBadge(ctx, building, done) {
-  const info = BUILDINGS[building];
+function drawIconBadge(ctx, info, done) {
   const x = info.doorCol * TILE + 2;
-  const y = 5 * TILE + 3 - cameraY;
+  const y = (info.doorRow - 2) * TILE + 3 - cameraY;
   ctx.fillStyle = '#1b1b2a';
   ctx.fillRect(x - 1, y - 1, 12, 12);
   ctx.fillStyle = done ? '#ffcf4a' : '#f3efe6';
@@ -456,16 +513,15 @@ function drawMarker(ctx) {
 }
 
 function hudInfo() {
-  const count = Object.values(save.done).filter(Boolean).length;
-  return `Sceaux ${count}/3`;
+  return `${COUNTER_NAME} ${bodycount()}/${BODYCOUNT_KEYS.length}`;
 }
 
 export const hubScene = {
   async enter(params) {
     if (!mapCanvas) mapCanvas = buildMapCanvas();
     if (params.door) {
-      const building = DOORS[params.door].key;
-      placeHero(BUILDINGS[building].doorCol, DOOR_ROW + 1);
+      const building = buildingByDoor(params.door);
+      placeHero(building.doorCol, building.doorRow + 1);
     } else {
       const spawnRow = MAP.findIndex((line) => line.includes('S'));
       placeHero(MAP[spawnRow].indexOf('S'), spawnRow);
@@ -495,7 +551,6 @@ export const hubScene = {
 
   update(dt) {
     time += dt;
-    gateGlow += dt;
     updateHero(dt);
     updateHearts(dt);
     updateCamera(dt);
@@ -505,7 +560,7 @@ export const hubScene = {
     ctx.drawImage(mapCanvas, 0, Math.round(-PAD_ROWS * TILE - cameraY));
     drawWaterShimmer(ctx);
     drawGate(ctx);
-    Object.keys(BUILDINGS).forEach((building) => drawIconBadge(ctx, building, save.done[building]));
+    BUILDINGS.forEach((building) => drawIconBadge(ctx, building, building.key === 'home' ? save.stainFound : save.done[building.key]));
     drawMarker(ctx);
 
     const idleFrame = Math.floor(time * 1.5) % 2;
@@ -513,9 +568,10 @@ export const hubScene = {
     for (let row = 0; row < ROWS; row++) {
       for (let col = 0; col < COLS; col++) {
         const tile = MAP[row][col];
-        if (!NPC_LETTERS.includes(tile)) continue;
         const x = col * TILE + TILE / 2;
         const y = row * TILE + TILE / 2;
+        if (tile === 'm') people.push({ y, draw: () => drawMerlin(ctx, x, y - cameraY) });
+        if (!NPC_LETTERS.includes(tile)) continue;
         people.push({ y, draw: () => drawPerson(ctx, NPC_PALETTES[tile], x, y - cameraY, idleFrame, hero.x < x, GIRL_FRAMES) });
       }
     }

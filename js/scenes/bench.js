@@ -91,8 +91,8 @@ async function finish() {
   else sfx.lose();
 
   const message = bestLift >= GOAL_WEIGHT
-    ? (goalReachedNow ? 'Sceau de la salle obtenu.' : 'Toujours aussi solide.')
-    : `Encore ${GOAL_WEIGHT - bestLift} kg pour le sceau.`;
+    ? (goalReachedNow ? '+1 bodycount.' : 'Toujours aussi solide.')
+    : `Encore ${GOAL_WEIGHT - bestLift} kg pour le bodycount.`;
   const choice = await ui.showScreen({
     title: bestLift >= GOAL_WEIGHT ? 'Séance validée' : 'Fin de série',
     body: `Charge max\n<span class="big-number">${bestLift} kg</span>${record && bestLift ? 'Nouveau record\n' : ''}\n${message}`,
@@ -272,7 +272,7 @@ export const benchScene = {
     goalReachedNow = false;
     newZone();
     setState('ready');
-    ui.showHud({ title: 'La Fonte', info: hudInfo(), onBack: backToMap });
+    ui.showHud({ title: 'Sport', info: hudInfo(), onBack: backToMap });
     ui.showAction('Pousser', push);
   },
 

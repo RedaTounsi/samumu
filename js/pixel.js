@@ -49,6 +49,40 @@ export const GIRL_FRAMES = [
   [...GIRL_TOP, '..ss..ss..', '.bb....bb.'],
 ];
 
+// Merlin : chapeau pointu, longue barbe blanche. Deuxième image : choqué.
+const MERLIN_BASE = [
+  '.....b....',
+  '....bb....',
+  '...bbby...',
+  '..bbbbbb..',
+  '.bbbbbbbb.',
+  '..ssssss..',
+  '..sesses..',
+  '..wwssww..',
+  '.wwwwwwww.',
+  '.rwwwwwwr.',
+  'rrwwwwwwrr',
+  'rrrwwwwrrr',
+  'rrrrwwrrrr',
+  'rrrrrrrrrr',
+  '.kk....kk.',
+];
+const MERLIN_SHOCKED = MERLIN_BASE.map((line, row) => {
+  if (row === 6) return '..eesees..';
+  if (row === 8) return '.wwwkkwww.';
+  return line;
+});
+export const MERLIN_FRAMES = [MERLIN_BASE, MERLIN_SHOCKED];
+export const MERLIN_PALETTE = {
+  b: '#3b4fa8',
+  y: '#ffcf4a',
+  s: '#e0b08a',
+  e: '#1b1b2a',
+  w: '#f3efe6',
+  r: '#5b3c8c',
+  k: '#3a2a1e',
+};
+
 export const HEART = [
   '.rr.rr.',
   'rrrrrrr',

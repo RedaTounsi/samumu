@@ -74,9 +74,11 @@ async function showMessage() {
   ui.hideAction();
   ui.hidePrize();
   const records = [
-    save.best.club ? `Le Sous-Sol : <strong>${save.best.club} %</strong>` : '',
-    save.best.kart ? `Circuit des Pins : <strong>${formatTime(save.best.kart)}</strong>` : '',
-    save.best.gym ? `La Fonte : <strong>${save.best.gym} kg</strong>` : '',
+    save.best.club ? `Musique : <strong>${save.best.club} %</strong>` : '',
+    save.best.kart ? `Kart : <strong>${formatTime(save.best.kart)}</strong>` : '',
+    save.best.gym ? `Sport : <strong>${save.best.gym} kg</strong>` : '',
+    save.best.frisbee !== null ? `Frisbee : <strong>${save.best.frisbee} point${save.best.frisbee > 1 ? 's' : ''} encaissé${save.best.frisbee > 1 ? 's' : ''}</strong>` : '',
+    save.best.bar ? `Bar : <strong>${save.best.bar} verres</strong>` : '',
   ].filter(Boolean).join('\n');
 
   const choice = await ui.showScreen({

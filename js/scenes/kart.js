@@ -227,7 +227,7 @@ async function finishRace() {
   const laps = lapTimes.map((time, i) => `T${i + 1} ${formatTime(time)}`).join(' · ');
   const choice = await ui.showScreen({
     title: 'Arrivée',
-    body: `${firstTime ? 'Sceau du circuit obtenu.\n' : ''}<span class="big-number">${formatTime(raceTime)}</span>${medalText}${record ? ' · nouveau record' : ''}\n\n${laps}`,
+    body: `${firstTime ? '+1 bodycount.\n' : ''}<span class="big-number">${formatTime(raceTime)}</span>${medalText}${record ? ' · nouveau record' : ''}\n\n${laps}`,
     buttons: [
       { label: 'Retour à la carte', value: 'hub', primary: true },
       { label: 'Recommencer', value: 'again' },
@@ -381,7 +381,7 @@ export const kartScene = {
     pointers.clear();
     updateCamera(0, true);
     engine = createEngine();
-    ui.showHud({ title: 'Circuit des Pins', info: hudText(), onBack: backToMap });
+    ui.showHud({ title: 'Kart', info: hudText(), onBack: backToMap });
   },
 
   exit() {

@@ -151,7 +151,7 @@ async function finish(won, reason = '') {
     persist();
     const choice = await ui.showScreen({
       title: 'Le Videur est KO',
-      body: `${firstTime ? 'Sceau du club obtenu.\n' : ''}<span class="big-number">${score} %</span>de précision${record ? ' · nouveau record' : ''}\n\n${details}`,
+      body: `${firstTime ? '+1 bodycount.\n' : ''}<span class="big-number">${score} %</span>de précision${record ? ' · nouveau record' : ''}\n\n${details}`,
       buttons: [
         { label: 'Retour à la carte', value: 'hub', primary: true },
         { label: 'Rejouer', value: 'again' },
@@ -300,7 +300,7 @@ export const rhythmScene = {
     state = 'playing';
     scheduledBeats = 0;
     songStart = now() + 0.8;
-    ui.showHud({ title: 'Le Sous-Sol', info: 'Combo 0', onBack: backToMap });
+    ui.showHud({ title: 'Musique', info: 'Combo 0', onBack: backToMap });
     ui.pop('Prêt ?');
   },
 

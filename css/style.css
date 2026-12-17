@@ -111,6 +111,13 @@ html, body {
   pointer-events: none;
 }
 #hud > * { pointer-events: auto; }
+#hud-title:not(:empty), #hud-info:not(:empty) {
+  background: rgba(20, 18, 31, 0.6);
+  border-radius: 10px;
+  padding: 4px 10px;
+}
+#hud-title { justify-self: center; }
+#hud-info { justify-self: end; }
 #hud-title {
   text-align: center;
   font-weight: 800;
@@ -206,6 +213,24 @@ html, body {
 }
 .dialog-choices:empty { display: none; }
 .dialog-choices .btn { flex: 1; }
+.dialog-form { display: flex; gap: 10px; width: 100%; }
+.dialog-form input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 17px;
+  color: var(--text);
+  background: #14121f;
+  border: 2px solid var(--panel-edge);
+  border-radius: 12px;
+  padding: 10px 12px;
+  -webkit-user-select: text;
+  user-select: text;
+  outline: none;
+  transition: border-color 120ms ease;
+}
+.dialog-form input:focus { border-color: var(--accent); }
+.dialog-form .btn { flex: 0 0 auto; }
 @keyframes blink { 50% { opacity: 0; } }
 @keyframes slide-up {
   from { transform: translateY(30px); opacity: 0; }
