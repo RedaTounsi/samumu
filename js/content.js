@@ -37,7 +37,8 @@ export const NPCS = {
     name: `Loline`,
     hearts: true,
     lines: [
-      `Mon ${HERO_NAME} ! Je savais que tu viendrais.`,
+      `Mon ${HERO_NAME} ! T'es enfin là… En retard, évidemment.`,
+      `Je commençais à croire que tu viendrais jamais. Comme d'habitude, quoi.`,
     ],
     linesAfterStain: [
       `Ah… la tâche de la chapelle ?`,
@@ -77,15 +78,16 @@ export const MERLIN = {
     `On m'a prévenu à ton sujet. On m'a dit qu'il fallait surtout pas te demander à toi.`,
   ],
   answers: {
-    loline: [`Loline ! Une acrobate aussi souple que toi, tu passeras entre tous les mensonges sans te faire toucher.`, `Et avec tes études de kiné, tu pourras enfin me remettre le dos en place.`],
+    loline: [`Loline ! Toi au moins, tu dis ce que tu penses.`, `Avec toi, plus personne n'osera mentir autour de la table. Parfait.`],
     auriane: [`Auriane… Je sais que ce jeu, c'est pas trop ton truc.`, `Mais si c'est toi qui reprends le rôle, je suis sûr que tu vas finir par l'adorer.`],
     oriane: [`Auriane… Je sais que ce jeu, c'est pas trop ton truc.`, `Mais si c'est toi qui reprends le rôle, je suis sûr que tu vas finir par l'adorer.`],
     lila: [`Lila ! Toi qui adores ce jeu, tu vas faire un Merlin exceptionnel.`, `Juste… respire un bon coup quand les autres jouent mal.`],
     abel: [`Abel ! Un Merlin avec du caractère, j'aime ça.`, `Si la partie tourne pas comme tu veux, compte jusqu'à dix et tout ira bien.`],
     nico: [`Nico ?! Un gars comme toi…`, `Je pouvais pas rêver mieux pour me remplacer.`],
     nicolas: [`Nico ?! Un gars comme toi…`, `Je pouvais pas rêver mieux pour me remplacer.`],
-    jerem: [`Jérém ! Solide comme un roc.`, `Avec toi, mon secret est entre de bonnes mains. De grosses mains, même.`],
-    jeremie: [`Jérém ! Solide comme un roc.`, `Avec toi, mon secret est entre de bonnes mains. De grosses mains, même.`],
+    jerem: [`Jérém ! Avec des bras pareils, personne n'osera te contredire.`, `Il paraît que tu soulèves les tables au lieu de les retourner. Tu es engagé.`],
+    jeremie: [`Jérém ! Avec des bras pareils, personne n'osera te contredire.`, `Il paraît que tu soulèves les tables au lieu de les retourner. Tu es engagé.`],
+    jeremy: [`Jérém ! Avec des bras pareils, personne n'osera te contredire.`, `Il paraît que tu soulèves les tables au lieu de les retourner. Tu es engagé.`],
     reda: [`Reda, le développeur ? Parfait.`, `Tu me coderas une appli pour savoir qui ment. Moi je fais ça de tête depuis trois siècles.`],
     noe: [`Noé ! Excellent choix.`, `Bon, le poste n'est pas payé… Mais je te laisse ma bourse de pièces d'or. Ah, ça t'intéresse tout de suite, hein ?`],
   },
@@ -100,7 +102,9 @@ export const MERLIN = {
 // La mère dit une phrase différente à chaque fois qu'on la touche (dans l'ordre, puis ça recommence).
 
 export const MOTHER = {
-  name: `Maman`,
+  name: `Josi`,
+  // Quand Sam ressort de la chapelle après y être retourné avec Loline
+  outraged: `Oh mon Dieu… Comment vous osez ?!`,
   lines: [
     `J'ai lavé ton linge.`,
     `J'ai repassé tes t-shirts. Même ceux de la salle.`,
@@ -116,6 +120,10 @@ export const MOTHER = {
 export const CHAPEL = {
   door: `La chapelle`,
   stain: `Une tâche blanche suspecte.\nPour plus d'informations, allez voir Loline.`,
+  // Retour à la chapelle avec Loline, après les 6 bodycounts
+  againTitle: `Rebelote avec Loline !`,
+  againSubtitle: `Dans la chapelle. Encore.`,
+  secondStain: `Une deuxième tâche blanche suspecte.\nÇa devient une habitude.`,
 };
 
 // ---------- Les portes ----------
@@ -177,7 +185,7 @@ export const DOORS = {
       `Ah, salut ${HERO_NAME} !`,
       `Désolé, ce soir mon boss est là et il me surveille de ouf. Je peux pas te servir.`,
       `Débrouille-toi : tant que je te vois pas, je dis rien. Mais si je te grille en train de boire, je suis obligé de te sortir.`,
-      `Il te faut 5 verres en 30 secondes. Bois quand j'ai le dos tourné.`,
+      `Il te faut 5 pintes en 30 secondes. Bois quand j'ai le dos tourné.`,
     ],
   },
   6: {
@@ -193,6 +201,8 @@ export const FRISBEE = {
 };
 
 export const BAR = {
+  twoPintsTitle: `2 pintes d'affilée !`,
+  twoPintsText: `Oh mon Dieu, comment t'as fait ? Je pensais que c'était impossible. Niveau de difficulté extrême.`,
   barman: `Noé`,
   glassesNeeded: 5,
 };
@@ -205,8 +215,8 @@ export const GATE_CLOSED = `La grille est fermée. Il te manque des bodycounts.`
 // ---------- Le cadeau qui sort du coffre ----------
 
 export const PRIZE = {
-  title: `Rhum arrangé obtenu !`,
-  subtitle: `Va réclamer ta bouteille à ${INTRO_SPEAKER}.`,
+  title: `Mug du fruit de la Fleur obtenu !`,
+  subtitle: `Le fruit du démon de Robin. Va réclamer ton mug à ${INTRO_SPEAKER}.`,
 };
 
 // ---------- Mot du groupe (écran final) ----------

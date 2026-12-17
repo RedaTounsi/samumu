@@ -112,43 +112,34 @@ export const HEART = [
   '...r...',
 ];
 
-// Bouteille de rhum arrangé : bouchon, verre, rhum ambré, fruits et vanille.
-export const BOTTLE = [
-  '......cccc......',
-  '......cccc......',
-  '......gggg......',
-  '......gwag......',
-  '......gwag......',
-  '.....gwaaag.....',
-  '....gwaaaaag....',
-  '...gwaaaaaaag...',
-  '..gwaaooaaaaag..',
-  '..gwaooooayaag..',
-  '..gwaaooaayyag..',
-  '..gllllllllllg..',
-  '..glrrrrrrrrlg..',
-  '..gllllllllllg..',
-  '..gwavaaaoaaag..',
-  '..gwaavaaooaag..',
-  '..gwayavaooaag..',
-  '..gwyyaavaaaag..',
-  '..gwaaaaavaoag..',
-  '..gwaooaaaaaag..',
-  '..gwaaaayyaaag..',
-  '...gaaaaaaaag...',
-  '....gggggggg....',
+// Mug avec le fruit du démon de la Fleur : fruit rose à spirales, feuille verte.
+export const MUG = [
+  '..kkkkkkkkkkkk......',
+  '..kddddddddddk......',
+  '..kwwwwwwwwwwkkkk...',
+  '..kwwwwwggwwwk..k...',
+  '..kwwwwggwwwwk..k...',
+  '..kwwwppppwwwk..k...',
+  '..kwwppqpppwwk..k...',
+  '..kwppqpyppqwk..k...',
+  '..kwppppqpppwk..k...',
+  '..kwpqppppqpwk.kk...',
+  '..kwwppqpppwwkkk....',
+  '..kwwwppppwwwk......',
+  '..kwwwwwwwwwwk......',
+  '..kdwwwwwwwwdk......',
+  '...kddddddddk.......',
+  '....kkkkkkkk........',
 ];
 
-export const BOTTLE_PALETTE = {
-  c: '#8a5a2b',
-  g: '#cfe3ea',
-  w: '#ffffff',
-  a: '#d4881e',
-  o: '#ff9f1c',
-  y: '#ffd23f',
-  v: '#3a2010',
-  l: '#f3e6c4',
-  r: '#c0392b',
+export const MUG_PALETTE = {
+  k: '#2b2236',
+  w: '#f3efe6',
+  d: '#cfc8d8',
+  p: '#e46aa8',
+  q: '#9b3d8a',
+  g: '#5fae5f',
+  y: '#ffcf4a',
 };
 
 export const BOUNCER = [

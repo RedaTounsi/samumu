@@ -131,21 +131,16 @@ function drawFace(grid, { beard, glasses, eyes }) {
   }
 
   if (glasses) {
-    // Deux verres clairs cerclés, reliés par un pont, avec les branches sur les côtés
-    // Monture fine (haut + côtés), sans bas, pour ne pas faire un masque
-    [4, 8].forEach((x) => {
-      fill(grid, x, x + 3, 4, 4, 'g');
+    // Monture fine qui fait tout le tour de chaque œil, reliée par le pont
+    [5, 8].forEach((x) => {
+      fill(grid, x, x + 2, 4, 4, 'g');
+      fill(grid, x, x + 2, 6, 6, 'g');
       grid[5][x] = 'g';
-      grid[5][x + 3] = 'g';
-      grid[5][x + 1] = 'l';
-      grid[5][x + 2] = 'l';
+      grid[5][x + 2] = 'g';
+      grid[5][x + 1] = 'e';
     });
-    grid[5][6] = 'e';
-    grid[5][9] = 'e';
-    grid[4][3] = 'g';
-    grid[4][12] = 'g';
-    if (beard) fill(grid, 6, 9, 7, 7, 'b');
-    if (beard) fill(grid, 7, 8, 7, 7, 'm');
+    grid[4][4] = 'g';
+    grid[4][11] = 'g';
   }
 }
 
@@ -280,7 +275,7 @@ export const LOOKS = {
   },
   abel: {
     build: 'normal', skin: '#f0c8a8', skinShade: '#dcb090',
-    hair: 'curly', hairColor: '#5a3a22', hairLight: '#7a5232', beard: true, beardColor: '#4a2e1a', glasses: true, glassesColor: '#a9bedb',
+    hair: 'curly', hairColor: '#5a3a22', hairLight: '#7a5232', beard: 'stubble', beardColor: '#5a3a22', glasses: true, glassesColor: '#d4dff0',
     top: 'tshirt', topColor: '#c8463c', pantsColor: '#2b2f4a', legsShade: '#22263c', legs: 'pants',
     shoes: 'clown', shoeColor: '#ffcf4a', shoeAccent: '#e03a3a',
   },

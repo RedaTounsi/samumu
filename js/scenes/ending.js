@@ -1,7 +1,7 @@
-// Derrière la grille : un coffre, la bouteille qui monte, puis le mot du groupe.
+// Derrière la grille : un coffre, le mug qui monte, puis le mot du groupe.
 
 import { game, formatTime } from '../game.js';
-import { drawSprite, PERSON_FRAMES, HERO_PALETTE, BOTTLE, BOTTLE_PALETTE } from '../pixel.js';
+import { drawSprite, PERSON_FRAMES, HERO_PALETTE, MUG as PRIZE_SPRITE, MUG_PALETTE as PRIZE_PALETTE } from '../pixel.js';
 import * as ui from '../ui.js';
 import { chestMusic } from '../audio.js';
 import { save, resetProgress } from '../storage.js';
@@ -9,9 +9,9 @@ import { ENDING, PRIZE } from '../content.js';
 
 const SHAKE_DURATION = 0.9;
 const RISE_DURATION = 3.2;
-const BOTTLE_SCALE = 3;
-const BOTTLE_WIDTH = BOTTLE[0].length * BOTTLE_SCALE;
-const BOTTLE_HEIGHT = BOTTLE.length * BOTTLE_SCALE;
+const PRIZE_SCALE = 3;
+const PRIZE_WIDTH = PRIZE_SPRITE[0].length * PRIZE_SCALE;
+const PRIZE_HEIGHT = PRIZE_SPRITE.length * PRIZE_SCALE;
 const SPARKLE_COLORS = ['#ffcf4a', '#fff4c2', '#ffffff', '#ff9f1c'];
 
 let state = 'waiting'; // waiting → shaking → rising → revealed
@@ -78,7 +78,7 @@ async function showMessage() {
     save.best.kart ? `Kart : <strong>${formatTime(save.best.kart)}</strong>` : '',
     save.best.gym ? `Sport : <strong>${save.best.gym} kg</strong>` : '',
     save.best.frisbee !== null ? `Frisbee : <strong>${save.best.frisbee} point${save.best.frisbee > 1 ? 's' : ''} encaissé${save.best.frisbee > 1 ? 's' : ''}</strong>` : '',
-    save.best.bar ? `Bar : <strong>${save.best.bar} verres</strong>` : '',
+    save.best.bar ? `Bar : <strong>${save.best.bar} pintes</strong>` : '',
   ].filter(Boolean).join('\n');
 
   const choice = await ui.showScreen({
@@ -106,7 +106,7 @@ async function showMessage() {
 
 function burstSparkles(count) {
   const l = layout();
-  const centerY = l.bottleEndY + BOTTLE_HEIGHT / 2;
+  const centerY = l.bottleEndY + PRIZE_HEIGHT / 2;
   for (let i = 0; i < count; i++) {
     const angle = Math.random() * Math.PI * 2;
     const speed = 30 + Math.random() * 90;
@@ -123,14 +123,14 @@ function burstSparkles(count) {
 }
 
 function updateSparkles(dt, l) {
-  // Pendant la montée et après, des étincelles naissent autour de la bouteille.
+  // Pendant la montée et après, des étincelles naissent autour du mug.
   if (state === 'rising' || state === 'revealed') {
     const rate = state === 'rising' ? 14 : 8;
     if (Math.random() < dt * rate) {
       const y = bottleY(l);
       sparkles.push({
-        x: l.centerX + (Math.random() - 0.5) * BOTTLE_WIDTH * 1.6,
-        y: y + Math.random() * BOTTLE_HEIGHT,
+        x: l.centerX + (Math.random() - 0.5) * PRIZE_WIDTH * 1.6,
+        y: y + Math.random() * PRIZE_HEIGHT,
         vx: 0,
         vy: -10 - Math.random() * 10,
         life: 0,
@@ -173,7 +173,7 @@ function drawBackground(ctx) {
 function drawLight(ctx, l) {
   if (state === 'waiting' || state === 'shaking') return;
   const strength = state === 'rising' ? Math.min(1, stateTime / 0.6) : 1;
-  const centerY = bottleY(l) + BOTTLE_HEIGHT / 2;
+  const centerY = bottleY(l) + PRIZE_HEIGHT / 2;
 
   // Rayons qui tournent
   ctx.save();
@@ -315,12 +315,12 @@ export const endingScene = {
     drawBackground(ctx);
     drawLight(ctx, l);
     drawChestBack(ctx, l, shakeX);
-    // La bouteille n'est visible qu'au-dessus du bord du coffre.
+    // Le mug n'est visible qu'au-dessus du bord du coffre.
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, game.width, l.chestTop);
     ctx.clip();
-    drawSprite(ctx, BOTTLE, BOTTLE_PALETTE, l.centerX - BOTTLE_WIDTH / 2, bottleY(l), { scale: BOTTLE_SCALE });
+    drawSprite(ctx, PRIZE_SPRITE, PRIZE_PALETTE, l.centerX - PRIZE_WIDTH / 2 + 7, bottleY(l), { scale: PRIZE_SCALE });
     ctx.restore();
     drawChestFront(ctx, l, shakeX);
     drawHero(ctx, l);

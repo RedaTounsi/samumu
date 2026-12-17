@@ -25,7 +25,7 @@ function recordText(key) {
   if (key === 'kart' && best) return formatTime(best);
   if (key === 'gym' && best) return `${best} kg`;
   if (key === 'frisbee' && best !== null && best !== undefined) return `gagné en n'encaissant que ${best} point${best > 1 ? 's' : ''}`;
-  if (key === 'bar' && best) return `${best} verres`;
+  if (key === 'bar' && best) return `${best} pintes`;
   return '';
 }
 

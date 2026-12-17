@@ -3,7 +3,7 @@
 import { game } from '../game.js';
 import { drawSprite, PERSON_FRAMES, girlFrames, MERLIN_FRAMES, MERLIN_PALETTE, HERO_PALETTE, HEART, hash } from '../pixel.js';
 import * as ui from '../ui.js';
-import { sfx } from '../audio.js';
+import { sfx, music } from '../audio.js';
 import { save, persist, allDone, bodycount, gainBodycount, BODYCOUNT_KEYS } from '../storage.js';
 import { INTRO, NPCS, DOORS, GATE_CLOSED, MERLIN, COUNTER_NAME } from '../content.js';
 
@@ -390,8 +390,8 @@ async function runAction() {
 
   if (action.type === 'merlin') {
     hero.flip = action.col < hero.col;
-    const merlinSays = (lines) => ui.dialogue(lines.map((text) => ({ who: MERLIN.name, text })), [], { voice: 'old' });
-    sfx.grumble();
+    const merlinSays = (lines) => ui.dialogue(lines.map((text) => ({ who: MERLIN.name, text })));
+    sfx.hoHoHo();
     await merlinSays(MERLIN.intro);
     const answer = await ui.askText({ who: MERLIN.name, text: MERLIN.question, placeholder: 'Ton prénom' });
     const name = answer.trim();
@@ -401,13 +401,11 @@ async function runAction() {
       sfx.miss();
       await merlinSays(MERLIN.samAnswer);
     } else if (MERLIN.answers[normalized]) {
-      sfx.grumble();
       await merlinSays(MERLIN.answers[normalized]);
     } else {
       // Toujours la même réponse pour un même prénom, mais différente d'un prénom à l'autre
       const pick = [...normalized].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % MERLIN.otherAnswers.length;
       const [first, ...rest] = MERLIN.otherAnswers[pick];
-      sfx.grumble();
       await merlinSays([`${name} ? ${first}`, ...rest]);
     }
   }
@@ -660,6 +658,13 @@ export const hubScene = {
     updateCamera(0, true);
     if (params.preview) return; // décor derrière l'écran titre
     ui.showHud({ title: '', info: hudInfo() });
+    music.setMuted(save.musicOff);
+    music.start();
+    ui.showMusicButton(save.musicOff, (muted) => {
+      save.musicOff = muted;
+      persist();
+      music.setMuted(muted);
+    });
 
     if (!save.seenIntro) {
       await ui.dialogue(INTRO);
@@ -674,6 +679,8 @@ export const hubScene = {
     lastHeroTile = [hero.col, hero.row];
     acrobaticsTime = -1;
     ui.stopHeartRain();
+    music.stop();
+    ui.hideMusicButton();
     ui.hideHud();
   },
 

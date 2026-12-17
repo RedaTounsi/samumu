@@ -10,6 +10,9 @@ const defaults = {
   best: { club: 0, kart: null, gym: 0, frisbee: null, bar: 0 },
   stainFound: false,
   lolineFollows: false,
+  secondStain: false,
+  motherLeft: false,
+  musicOff: false,
   seenIntro: false,
 };
 
@@ -54,6 +57,8 @@ export function resetProgress() {
   save.done = { ...defaults.done };
   save.stainFound = false;
   save.lolineFollows = false;
+  save.secondStain = false;
+  save.motherLeft = false;
   save.seenIntro = false;
   persist();
 }

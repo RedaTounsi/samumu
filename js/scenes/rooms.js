@@ -21,6 +21,7 @@ const MOTHER_HEIGHT = GIRL_FRAMES[0].length * MOTHER_SCALE;
 let time = 0;
 let motherLineIndex = 0;
 let motherBounce = 0;
+let motherWalkAway = null; // décalage en x pendant que Josi s'en va
 let stainSparkle = 0;
 const hero = { x: 0, y: 0, targetX: 0, targetY: 0, flip: false, onArrive: null };
 
@@ -204,12 +205,15 @@ function drawChapelDoor(ctx, l) {
 
 function drawMother(ctx, l) {
   const jump = motherBounce > 0 ? Math.round(Math.sin((motherBounce / 0.3) * Math.PI) * 5) : 0;
-  const frame = Math.floor(time * 1.5) % 2;
+  const leaving = motherWalkAway !== null;
+  const x = Math.round(l.mother.x + (motherWalkAway || 0));
+  const frame = Math.floor(time * (leaving ? 8 : 1.5)) % 2;
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
-  ctx.fillRect(l.mother.x + 4, l.motherFeet - 2, MOTHER_WIDTH - 8, 4);
-  drawSprite(ctx, GIRL_FRAMES[frame], MOTHER_PALETTE, l.mother.x, l.mother.y - jump, { scale: MOTHER_SCALE, flip: hero.x < l.motherX });
+  ctx.fillRect(x + 4, l.motherFeet - 2, MOTHER_WIDTH - 8, 4);
+  drawSprite(ctx, GIRL_FRAMES[frame], MOTHER_PALETTE, x, l.mother.y - jump, { scale: MOTHER_SCALE, flip: hero.x < l.motherX });
   ctx.fillStyle = MOTHER_PALETTE.h;
-  ctx.fillRect(l.mother.x + 14, l.mother.y - 6 - jump, 12, 6); // chignon
+  ctx.fillRect(x + 14, l.mother.y - 6 - jump, 12, 6); // chignon
+  if (leaving) return;
   // Bulle « … » pour donner envie de lui parler
   const bubbleX = l.motherX + 18;
   const bubbleY = l.mother.y - 14 + Math.round(Math.sin(time * 3) * 2);
@@ -221,6 +225,16 @@ function drawMother(ctx, l) {
     const visible = Math.floor(time * 3) % 4 > i;
     if (visible) ctx.fillRect(bubbleX + 4 + i * 5, bubbleY + 5, 2, 2);
   }
+}
+
+// Josi découvre la deuxième tâche… et quitte la maison
+async function motherIsOutraged() {
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  if (game.currentName !== 'house') return;
+  motherBounce = 0.3;
+  sfx.miss();
+  await ui.dialogue([{ who: MOTHER.name, text: MOTHER.outraged }]);
+  motherWalkAway = 0;
 }
 
 async function talkToMother() {
@@ -241,7 +255,9 @@ export const houseScene = {
     hero.y = fromChapel ? l.floor.top + 4 : game.height - 30;
     walkTo(hero.x, fromChapel ? l.floor.top + 24 : hero.y);
     placeLoline();
+    motherWalkAway = null;
     ui.showHud({ title: DOORS[6].name, info: '', onBack: () => game.go('hub', { door: '6' }) });
+    if (fromChapel && save.secondStain && !save.motherLeft) motherIsOutraged();
   },
 
   exit() {
@@ -251,7 +267,8 @@ export const houseScene = {
   pointerDown(x, y) {
     if (ui.isBusy()) return;
     const l = houseLayout();
-    if (isInside(x, y, l.mother, 6)) {
+    const motherHere = !save.motherLeft && motherWalkAway === null;
+    if (motherHere && isInside(x, y, l.mother, 6)) {
       walkTo(l.motherX + 30, l.motherFeet + 6, talkToMother);
     } else if (isInside(x, y, l.door, 6)) {
       walkTo(l.door.x + l.door.w / 2, l.floor.top + 2, () => {
@@ -269,6 +286,13 @@ export const houseScene = {
   update(dt) {
     time += dt;
     motherBounce = Math.max(0, motherBounce - dt);
+    if (motherWalkAway !== null && !save.motherLeft) {
+      motherWalkAway -= 70 * dt;
+      if (motherWalkAway < -110) {
+        save.motherLeft = true;
+        persist();
+      }
+    }
     if (!ui.isBusy()) updateWalk(dt);
     updateLoline(dt);
   },
@@ -279,7 +303,7 @@ export const houseScene = {
     drawChapelDoor(ctx, l);
     // Le plus proche de l'écran est dessiné en dernier
     const people = [
-      { y: l.motherFeet, draw: () => drawMother(ctx, l) },
+      ...(save.motherLeft ? [] : [{ y: l.motherFeet, draw: () => drawMother(ctx, l) }]),
       { y: hero.y, draw: () => drawPerson(ctx, 'sam', hero.x, hero.y, { flip: hero.flip, bob: heroBob() }) },
       ...lolineEntry(ctx),
     ];
@@ -296,6 +320,7 @@ function chapelLayout() {
   return {
     wallBottom,
     stain: { x: game.width / 2 - 14, y: wallBottom + 62, w: 28, h: 14 },
+    secondStain: { x: 26, y: wallBottom + 96, w: 28, h: 14 },
     floor: { top: wallBottom + 18, bottom: game.height - 10 },
   };
 }
@@ -386,8 +411,7 @@ function drawChapelRoom(ctx, l) {
   [12, 20, 28, game.width - 32, game.width - 24, game.width - 16].forEach((x, i) => drawCandle(ctx, x, l.wallBottom + 14 + (i % 3) * 3, 6 + (i % 3) * 3));
 }
 
-function drawStain(ctx, l) {
-  const s = l.stain;
+function drawStain(ctx, s) {
   const cx = s.x + s.w / 2;
   const cy = s.y + s.h / 2;
   // Halo qui pulse pour attirer l'œil
@@ -433,8 +457,19 @@ async function inspectStain() {
   await ui.dialogue([{ who: '', text: CHAPEL.stain }]);
 }
 
+async function inspectSecondStain() {
+  stainSparkle = 1;
+  sfx.select();
+  await ui.dialogue([{ who: '', text: CHAPEL.secondStain }]);
+}
+
 export const chapelScene = {
-  enter() {
+  enter(params = {}) {
+    // Retour à la chapelle avec Loline : la cinématique se rejoue, et laisse une deuxième tâche
+    if (save.lolineFollows && !save.secondStain && !params.afterKen) {
+      game.go('bodycount', { key: 'loline', again: true });
+      return;
+    }
     time = 0;
     hero.x = game.width - 40;
     hero.y = game.height - 20;
@@ -454,6 +489,10 @@ export const chapelScene = {
       walkTo(l.stain.x - 12, l.stain.y + l.stain.h + 4, inspectStain);
       return;
     }
+    if (save.secondStain && isInside(x, y, l.secondStain, 14)) {
+      walkTo(l.secondStain.x - 12, l.secondStain.y + l.secondStain.h + 4, inspectSecondStain);
+      return;
+    }
     sfx.tap();
     walkTo(Math.min(game.width - 16, Math.max(16, x)), Math.min(l.floor.bottom, Math.max(l.floor.top, y)));
   },
@@ -468,7 +507,8 @@ export const chapelScene = {
   draw(ctx) {
     const l = chapelLayout();
     drawChapelRoom(ctx, l);
-    drawStain(ctx, l); // au sol, donc toujours sous Sam
+    drawStain(ctx, l.stain); // au sol, donc toujours sous Sam
+    if (save.secondStain) drawStain(ctx, l.secondStain);
     const people = [
       { y: hero.y, draw: () => drawPerson(ctx, 'sam', hero.x, hero.y, { flip: hero.flip, bob: heroBob() }) },
       ...lolineEntry(ctx),

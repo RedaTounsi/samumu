@@ -26,9 +26,11 @@ let noe = { mode: 'back', timer: 2 };
 let time = 0;
 let gulpTimer = 0;
 let caughtFlash = 0;
+let twoPintsShown = false;
+let celebrationFlash = 0;
 
 function hudInfo() {
-  return `${Math.ceil(timeLeft)} s · ${glasses} verre${glasses > 1 ? 's' : ''}`;
+  return `${Math.ceil(timeLeft)} s · ${glasses} pinte${glasses > 1 ? 's' : ''}`;
 }
 
 // ---------- Noé ----------
@@ -80,12 +82,25 @@ function drink(dt) {
     sfx.hit(true);
     ui.pop(`${glasses}`, 'good');
     ui.setHudInfo(hudInfo());
+    if (glasses === 2 && !twoPintsShown) celebrateTwoPints();
   }
+}
+
+// Clin d'œil : pour Sam, deux pintes d'affilée c'est un exploit. Ça ne bloque pas le jeu.
+function celebrateTwoPints() {
+  twoPintsShown = true;
+  celebrationFlash = 0.6;
+  sfx.win();
+  ui.showPrize(BAR.twoPintsTitle, BAR.twoPintsText);
+  setTimeout(() => {
+    if (game.currentName === 'bar') ui.hidePrize();
+  }, 3800);
 }
 
 async function finish(caught) {
   state = caught ? 'caught' : 'over';
   holding = false;
+  ui.hidePrize();
   ui.hideAction();
   const needed = BAR.glassesNeeded;
   const success = !caught && glasses >= needed;
@@ -107,8 +122,8 @@ async function finish(caught) {
   else if (!caught) sfx.lose();
 
   const body = caught
-    ? `${BAR.barman} t'a vu boire.\n\n<span class="big-number">${glasses}</span>verre${glasses > 1 ? 's' : ''} avant de te faire griller`
-    : `<span class="big-number">${glasses}</span>verre${glasses > 1 ? 's' : ''} en 30 secondes${record && glasses ? ' · nouveau record' : ''}\n\n${success
+    ? `${BAR.barman} t'a vu boire.\n\n<span class="big-number">${glasses}</span>pinte${glasses > 1 ? 's' : ''} avant de te faire griller`
+    : `<span class="big-number">${glasses}</span>pinte${glasses > 1 ? 's' : ''} en 30 secondes${record && glasses ? ' · nouveau record' : ''}\n\n${success
       ? (firstTime ? '+1 bodycount.' : 'Toujours aussi efficace.')
       : `Il en fallait ${needed} pour le bodycount.`}`;
 
@@ -241,6 +256,8 @@ export const barScene = {
     refill = 0;
     holding = false;
     caughtFlash = 0;
+    twoPintsShown = false;
+    celebrationFlash = 0;
     noe = { mode: 'back', timer: randomBetween(2, 3) };
     ui.showHud({ title: DOORS[5].name, info: hudInfo(), onBack: () => game.go('hub', { door: '5' }) });
     ui.showHoldAction('Boire', setHolding);
@@ -253,6 +270,7 @@ export const barScene = {
     ui.hideHud();
     ui.hideAction();
     ui.hideScreen();
+    ui.hidePrize();
   },
 
   pointerDown() {
@@ -266,6 +284,7 @@ export const barScene = {
   update(dt) {
     time += dt;
     caughtFlash = Math.max(0, caughtFlash - dt);
+    celebrationFlash = Math.max(0, celebrationFlash - dt);
     if (state !== 'playing') return;
     timeLeft -= dt;
     updateNoe(dt);
@@ -285,6 +304,10 @@ export const barScene = {
     drawNoe(ctx, l);
     drawCounter(ctx, l);
     drawGlass(ctx, l);
+    if (celebrationFlash > 0) {
+      ctx.fillStyle = `rgba(255, 207, 74, ${celebrationFlash * 0.4})`;
+      ctx.fillRect(0, 0, game.width, game.height);
+    }
     if (caughtFlash > 0) {
       ctx.fillStyle = `rgba(233, 79, 100, ${caughtFlash * 0.5})`;
       ctx.fillRect(0, 0, game.width, game.height);

@@ -5,8 +5,8 @@ import { drawSprite, girlFrames, HEART } from '../pixel.js';
 import { character, CHARACTER_SIZE } from '../characters.js';
 import * as ui from '../ui.js';
 import { sfx } from '../audio.js';
-import { bodycount, BODYCOUNT_KEYS } from '../storage.js';
-import { DOORS, NPCS, COUNTER_NAME, BODYCOUNT_TEXT } from '../content.js';
+import { save, persist, bodycount, BODYCOUNT_KEYS } from '../storage.js';
+import { DOORS, NPCS, CHAPEL, COUNTER_NAME, BODYCOUNT_TEXT } from '../content.js';
 
 const SCALE = 4;
 const APPROACH_END = 1.4; // les deux persos se rejoignent
@@ -16,7 +16,9 @@ const LOLINE_PALETTE = { h: '#3b2416', s: '#e8b48a', e: '#1b1b2a', t: '#e94f64',
 const LOLINE_FRAMES = girlFrames();
 
 let partner = null;
+let returnScene = 'hub';
 let returnParams = {};
+let again = false; // rebelote dans la chapelle : ne compte pas de bodycount
 let time = 0;
 let hearts = [];
 let revealed = false;
@@ -57,11 +59,16 @@ function reveal() {
   revealed = true;
   ui.hideStamp();
   sfx.win();
-  const count = bodycount();
-  ui.showPrize(BODYCOUNT_TEXT(partner.name), `${COUNTER_NAME} ${count}/${BODYCOUNT_KEYS.length}`);
+  if (again) {
+    save.secondStain = true;
+    persist();
+    ui.showPrize(CHAPEL.againTitle, CHAPEL.againSubtitle);
+  } else {
+    ui.showPrize(BODYCOUNT_TEXT(partner.name), `${COUNTER_NAME} ${bodycount()}/${BODYCOUNT_KEYS.length}`);
+  }
   for (let i = 0; i < 40; i++) spawnHeart(game.width / 2, game.height * 0.55, true);
   setTimeout(() => {
-    if (game.currentName === 'bodycount') ui.showAction('Continuer', () => game.go('hub', returnParams));
+    if (game.currentName === 'bodycount') ui.showAction('Continuer', () => game.go(returnScene, returnParams));
   }, 1200);
 }
 
@@ -99,7 +106,10 @@ function drawCurtain(ctx, progress, shake) {
 export const bodycountScene = {
   enter(params) {
     partner = partnerFor(params);
-    returnParams = params.key === 'loline' ? { afterBodycount: true } : { door: params.door, afterBodycount: true };
+    again = Boolean(params.again);
+    returnScene = again ? 'chapel' : 'hub';
+    if (again) returnParams = { afterKen: true };
+    else returnParams = params.key === 'loline' ? { afterBodycount: true } : { door: params.door, afterBodycount: true };
     time = 0;
     hearts = [];
     revealed = false;

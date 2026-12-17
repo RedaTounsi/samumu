@@ -31,8 +31,8 @@ function makeButton({ label, primary }, onPress) {
 // lines : [{ who, text }], choices : [{ label, value, primary }]
 // Renvoie la valeur du choix, ou null s'il n'y a pas de choix.
 
-export function dialogue(lines, choices = [], { voice = 'normal' } = {}) {
-  const speak = voice === 'old' ? sfx.oldTalk : sfx.talk;
+export function dialogue(lines, choices = []) {
+  const speak = sfx.talk;
   return new Promise((resolve) => {
     const root = $('#dialog');
     const whoEl = root.querySelector('.dialog-who');
@@ -304,6 +304,29 @@ export function showHud({ title = '', info = '', onBack = null }) {
 
 export function setHudInfo(text) {
   $('#hud-info').textContent = text;
+}
+
+// Bouton ♪ (sur la carte) : coupe ou remet la musique
+let musicHandler = null;
+$('#hud-music').addEventListener('click', () => {
+  sfx.tap();
+  if (musicHandler) musicHandler();
+});
+
+export function showMusicButton(muted, onToggle) {
+  const button = $('#hud-music');
+  button.hidden = false;
+  button.classList.toggle('off', muted);
+  musicHandler = () => {
+    muted = !muted;
+    button.classList.toggle('off', muted);
+    onToggle(muted);
+  };
+}
+
+export function hideMusicButton() {
+  $('#hud-music').hidden = true;
+  musicHandler = null;
 }
 
 export function hideHud() {

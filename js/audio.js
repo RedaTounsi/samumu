@@ -42,6 +42,43 @@ export function heardTime(perfMs = performance.now()) {
   return audioCtx.currentTime - outputLatency() + (perfMs - performance.now()) / 1000;
 }
 
+// Voyelle « o » : une source riche (dents de scie) passée dans les formants de la voix (≈ 450 et 800 Hz).
+function vowelO(time, pitch, duration) {
+  if (!audioCtx) return;
+  // Le « h » : un petit souffle avant la voyelle
+  noise({ time, volume: 0.06, release: 0.07, filterType: 'bandpass', filterFreq: 1100 });
+
+  const source = audioCtx.createOscillator();
+  source.type = 'sawtooth';
+  source.frequency.setValueAtTime(pitch * 1.06, time + 0.04);
+  source.frequency.exponentialRampToValueAtTime(pitch * 0.92, time + 0.04 + duration);
+  // Léger tremblement de la voix
+  const vibrato = audioCtx.createOscillator();
+  const vibratoDepth = audioCtx.createGain();
+  vibrato.frequency.value = 6;
+  vibratoDepth.gain.value = pitch * 0.02;
+  vibrato.connect(vibratoDepth).connect(source.frequency);
+
+  const output = audioCtx.createGain();
+  output.gain.setValueAtTime(0.0001, time + 0.04);
+  output.gain.exponentialRampToValueAtTime(0.5, time + 0.08);
+  output.gain.exponentialRampToValueAtTime(0.0001, time + 0.04 + duration);
+  [[450, 7, 1], [800, 9, 0.5], [2600, 12, 0.08]].forEach(([freq, q, level]) => {
+    const formant = audioCtx.createBiquadFilter();
+    formant.type = 'bandpass';
+    formant.frequency.value = freq;
+    formant.Q.value = q;
+    const formantGain = audioCtx.createGain();
+    formantGain.gain.value = level;
+    source.connect(formant).connect(formantGain).connect(output);
+  });
+  output.connect(master);
+  source.start(time + 0.04);
+  vibrato.start(time + 0.04);
+  source.stop(time + 0.1 + duration);
+  vibrato.stop(time + 0.1 + duration);
+}
+
 function createNoiseBuffer() {
   const length = audioCtx.sampleRate;
   const buffer = audioCtx.createBuffer(1, length, audioCtx.sampleRate);
@@ -56,7 +93,7 @@ function envelope(gainNode, time, peak, attack, release) {
   gainNode.gain.exponentialRampToValueAtTime(0.0001, time + attack + release);
 }
 
-function tone({ freq, endFreq = freq, type = 'square', time = now(), volume = 0.2, attack = 0.005, release = 0.12 }) {
+function tone({ freq, endFreq = freq, type = 'square', time = now(), volume = 0.2, attack = 0.005, release = 0.12, output = master }) {
   if (!audioCtx) return;
   const osc = audioCtx.createOscillator();
   const gain = audioCtx.createGain();
@@ -64,12 +101,12 @@ function tone({ freq, endFreq = freq, type = 'square', time = now(), volume = 0.
   osc.frequency.setValueAtTime(freq, time);
   if (endFreq !== freq) osc.frequency.exponentialRampToValueAtTime(endFreq, time + attack + release);
   envelope(gain, time, volume, attack, release);
-  osc.connect(gain).connect(master);
+  osc.connect(gain).connect(output);
   osc.start(time);
   osc.stop(time + attack + release + 0.05);
 }
 
-function noise({ time = now(), volume = 0.2, release = 0.1, filterType = 'highpass', filterFreq = 6000 }) {
+function noise({ time = now(), volume = 0.2, release = 0.1, filterType = 'highpass', filterFreq = 6000, output = master }) {
   if (!audioCtx) return;
   const source = audioCtx.createBufferSource();
   source.buffer = noiseBuffer;
@@ -78,7 +115,7 @@ function noise({ time = now(), volume = 0.2, release = 0.1, filterType = 'highpa
   filter.frequency.value = filterFreq;
   const gain = audioCtx.createGain();
   envelope(gain, time, volume, 0.002, release);
-  source.connect(filter).connect(gain).connect(master);
+  source.connect(filter).connect(gain).connect(output);
   source.start(time, Math.random() * 0.5);
   source.stop(time + release + 0.05);
 }
@@ -117,16 +154,10 @@ export const sfx = {
   tap() { tone({ freq: 660, type: 'square', volume: 0.06, release: 0.05 }); },
   select() { tone({ freq: 520, endFreq: 780, type: 'square', volume: 0.08, release: 0.08 }); },
   talk() { tone({ freq: 300 + Math.random() * 80, type: 'square', volume: 0.025, release: 0.03 }); },
-  // Voix de papy : grave, un peu chevrotante
-  oldTalk() {
-    const freq = 95 + Math.random() * 35;
-    tone({ freq, endFreq: freq * 0.9, type: 'sawtooth', volume: 0.05, attack: 0.01, release: 0.07 });
-  },
-  grumble() {
+  // « Ho ho ho » de vieil homme : voix synthétisée (souffle + voyelle « o » filtrée)
+  hoHoHo() {
     const t = now();
-    tone({ freq: 110, endFreq: 80, type: 'sawtooth', time: t, volume: 0.08, attack: 0.05, release: 0.45 });
-    tone({ freq: 118, endFreq: 86, type: 'sawtooth', time: t + 0.03, volume: 0.05, attack: 0.05, release: 0.4 });
-    noise({ time: t, volume: 0.05, release: 0.4, filterType: 'lowpass', filterFreq: 400 });
+    [128, 116, 104].forEach((pitch, i) => vowelO(t + i * 0.3, pitch, 0.24));
   },
   clap() {
     const t = now();
@@ -237,5 +268,102 @@ export const chestMusic = {
     [262, 330, 392, 523].forEach((freq) => tone({ freq, type: 'triangle', time: t + 0.68, volume: 0.1, attack: 0.02, release: 1.8 }));
     for (let i = 0; i < 10; i++) tone({ freq: 1568 + i * 220, type: 'sine', time: t + 0.8 + i * 0.06, volume: 0.04, release: 0.2 });
     noise({ time: t + 0.68, volume: 0.12, release: 1.2, filterType: 'highpass', filterFreq: 7000 });
+  },
+};
+
+// ---------- Musique de la carte (composition originale, ambiance aventure) ----------
+
+const NOTE = { A3: 220, B3: 246.9, 'C#4': 277.2, D4: 293.7, E4: 329.6, 'F#4': 370, G4: 392, A4: 440, B4: 493.9, C5: 523.3, 'C#5': 554.4, D5: 587.3, E5: 659.3, 'F#5': 740, G5: 784, A5: 880, B5: 987.8 };
+const MUSIC_BPM = 108;
+// Accord de chaque mesure : basse + notes pour l'arpège
+const MUSIC_CHORDS = [
+  { bass: 'D4', notes: ['D4', 'F#4', 'A4'] },
+  { bass: 'C5', notes: ['C5', 'E4', 'G4'] },
+  { bass: 'G4', notes: ['G4', 'B4', 'D5'] },
+  { bass: 'D4', notes: ['D4', 'F#4', 'A4'] },
+  { bass: 'B3', notes: ['B3', 'D4', 'F#4'] },
+  { bass: 'G4', notes: ['G4', 'B4', 'D5'] },
+  { bass: 'A3', notes: ['A3', 'C#4', 'E4'] },
+  { bass: 'A3', notes: ['A3', 'C#4', 'E4'] },
+];
+// Mélodie : [note, durée en temps], une ligne par mesure (4 temps)
+const MUSIC_MELODY = [
+  [['A4', 1.5], ['D5', 0.5], ['F#5', 1], ['E5', 1]],
+  [['G5', 1.5], ['E5', 0.5], ['C5', 1], ['D5', 1]],
+  [['B4', 1], ['D5', 1], ['G5', 1.5], ['F#5', 0.5]],
+  [['E5', 1], ['D5', 1], ['A4', 2]],
+  [['F#5', 1.5], ['G5', 0.5], ['A5', 1], ['F#5', 1]],
+  [['G5', 1], ['B5', 1], ['A5', 1], ['G5', 1]],
+  [['F#5', 1], ['E5', 1], ['C#5', 1], ['E5', 1]],
+  [['A5', 3], [null, 1]],
+];
+
+let musicBus = null;
+let musicTimer = null;
+let musicNextBar = 0;
+let musicBarTime = 0;
+let musicMuted = false;
+
+function scheduleMusicBar(barIndex, start) {
+  const beat = 60 / MUSIC_BPM;
+  const chord = MUSIC_CHORDS[barIndex];
+  // Basse : temps 1 et 3, avec une note de passage
+  tone({ freq: NOTE[chord.bass] / 2, type: 'triangle', time: start, volume: 0.35, attack: 0.01, release: beat * 1.6, output: musicBus });
+  tone({ freq: NOTE[chord.bass] / 2, type: 'triangle', time: start + beat * 2, volume: 0.3, attack: 0.01, release: beat * 1.4, output: musicBus });
+  tone({ freq: NOTE[chord.notes[2]] / 2, type: 'triangle', time: start + beat * 3.5, volume: 0.2, attack: 0.01, release: beat * 0.4, output: musicBus });
+  // Arpège façon harpe en croches
+  for (let i = 0; i < 8; i++) {
+    const note = chord.notes[[0, 1, 2, 1][i % 4]];
+    tone({ freq: NOTE[note], type: 'triangle', time: start + i * beat / 2, volume: 0.07, attack: 0.004, release: beat * 0.9, output: musicBus });
+  }
+  // Petits coups de caisse claire en marche
+  [1, 3].forEach((b) => noise({ time: start + b * beat, volume: 0.05, release: 0.06, filterType: 'bandpass', filterFreq: 2500, output: musicBus }));
+  noise({ time: start + 3.75 * beat, volume: 0.03, release: 0.04, filterType: 'bandpass', filterFreq: 2500, output: musicBus });
+  // Mélodie
+  let offset = 0;
+  for (const [note, length] of MUSIC_MELODY[barIndex]) {
+    if (note) {
+      const time = start + offset * beat;
+      tone({ freq: NOTE[note], type: 'square', time, volume: 0.08, attack: 0.01, release: length * beat * 0.9, output: musicBus });
+      tone({ freq: NOTE[note] * 1.003, type: 'triangle', time, volume: 0.1, attack: 0.01, release: length * beat * 0.95, output: musicBus });
+    }
+    offset += length;
+  }
+}
+
+export const music = {
+  start() {
+    if (!audioCtx || musicTimer) return;
+    musicBus = audioCtx.createGain();
+    musicBus.gain.value = musicMuted ? 0 : 0.0001;
+    if (!musicMuted) musicBus.gain.exponentialRampToValueAtTime(0.32, now() + 1.2);
+    musicBus.connect(master);
+    musicNextBar = 0;
+    musicBarTime = now() + 0.15;
+    const barLength = (60 / MUSIC_BPM) * 4;
+    musicTimer = setInterval(() => {
+      while (musicBarTime < now() + 0.4) {
+        scheduleMusicBar(musicNextBar, musicBarTime);
+        musicNextBar = (musicNextBar + 1) % MUSIC_CHORDS.length;
+        musicBarTime += barLength;
+      }
+    }, 100);
+  },
+  stop() {
+    if (!musicTimer) return;
+    clearInterval(musicTimer);
+    musicTimer = null;
+    const bus = musicBus;
+    bus.gain.cancelScheduledValues(now());
+    bus.gain.setTargetAtTime(0, now(), 0.15);
+    setTimeout(() => bus.disconnect(), 1200);
+    musicBus = null;
+  },
+  setMuted(muted) {
+    musicMuted = muted;
+    if (musicBus) {
+      musicBus.gain.cancelScheduledValues(now());
+      musicBus.gain.setTargetAtTime(muted ? 0 : 0.32, now(), 0.1);
+    }
   },
 };
