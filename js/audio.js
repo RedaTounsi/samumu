@@ -153,3 +153,42 @@ export function createEngine() {
     },
   };
 }
+
+// ---------- Coffre de fin (musique originale) ----------
+
+export const chestMusic = {
+  // Le coffre tremble.
+  rumble() {
+    const t = now();
+    for (let i = 0; i < 6; i++) noise({ time: t + i * 0.12, volume: 0.18, release: 0.1, filterType: 'lowpass', filterFreq: 400 });
+  },
+
+  // Montée : trémolo sur des accords qui grimpent, de plus en plus fort (≈ 3,2 s).
+  rise() {
+    const t = now();
+    const chords = [[196, 247, 294], [220, 262, 330], [247, 294, 370], [262, 330, 392], [294, 370, 440], [330, 415, 494]];
+    const stepLength = 0.54;
+    chords.forEach((chord, step) => {
+      for (let i = 0; i < 8; i++) {
+        const freq = chord[i % 3] * 2;
+        const volume = 0.03 + step * 0.012;
+        tone({ freq, type: 'square', time: t + step * stepLength + i * (stepLength / 8), volume, release: 0.06 });
+      }
+      tone({ freq: chord[0] / 2, type: 'triangle', time: t + step * stepLength, volume: 0.12, release: stepLength });
+    });
+    noise({ time: t, volume: 0.02, release: 3.2, filterType: 'highpass', filterFreq: 8000 });
+  },
+
+  // Arrivée : fanfare en do majeur, accord tenu et étincelles.
+  fanfare() {
+    const t = now();
+    const melody = [[523, 0], [659, 0.1], [784, 0.2], [1047, 0.3], [988, 0.55], [1047, 0.68]];
+    melody.forEach(([freq, delay], i) => {
+      const last = i === melody.length - 1;
+      tone({ freq, type: 'square', time: t + delay, volume: 0.1, release: last ? 1.6 : 0.16 });
+    });
+    [262, 330, 392, 523].forEach((freq) => tone({ freq, type: 'triangle', time: t + 0.68, volume: 0.1, attack: 0.02, release: 1.8 }));
+    for (let i = 0; i < 10; i++) tone({ freq: 1568 + i * 220, type: 'sine', time: t + 0.8 + i * 0.06, volume: 0.04, release: 0.2 });
+    noise({ time: t + 0.68, volume: 0.12, release: 1.2, filterType: 'highpass', filterFreq: 7000 });
+  },
+};

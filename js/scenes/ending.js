@@ -1,26 +1,78 @@
-// Derrière la grille : le mot du groupe et les records.
+// Derrière la grille : un coffre, la bouteille qui monte, puis le mot du groupe.
 
 import { game, formatTime } from '../game.js';
-import { drawSprite, PERSON_FRAMES, HERO_PALETTE } from '../pixel.js';
+import { drawSprite, PERSON_FRAMES, HERO_PALETTE, BOTTLE, BOTTLE_PALETTE } from '../pixel.js';
 import * as ui from '../ui.js';
+import { chestMusic } from '../audio.js';
 import { save, resetProgress } from '../storage.js';
-import { ENDING } from '../content.js';
+import { ENDING, PRIZE } from '../content.js';
 
-const CONFETTI_COLORS = ['#ffcf4a', '#e94f64', '#4fc3e9', '#5fd38d', '#f3efe6'];
-let confetti = [];
+const SHAKE_DURATION = 0.9;
+const RISE_DURATION = 3.2;
+const BOTTLE_SCALE = 3;
+const BOTTLE_WIDTH = BOTTLE[0].length * BOTTLE_SCALE;
+const BOTTLE_HEIGHT = BOTTLE.length * BOTTLE_SCALE;
+const SPARKLE_COLORS = ['#ffcf4a', '#fff4c2', '#ffffff', '#ff9f1c'];
+
+let state = 'waiting'; // waiting → shaking → rising → revealed
+let stateTime = 0;
 let time = 0;
+let flash = 0;
+let sparkles = [];
+let stars = [];
 
-function resetConfetti() {
-  confetti = Array.from({ length: 70 }, () => ({
-    x: Math.random() * game.width,
-    y: Math.random() * -game.height,
-    speed: 20 + Math.random() * 30,
-    sway: Math.random() * Math.PI * 2,
-    color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
-  }));
+function setState(next) {
+  state = next;
+  stateTime = 0;
+}
+
+function layout() {
+  const chestTop = Math.round(game.height * 0.64);
+  return {
+    centerX: game.width / 2,
+    chestTop,
+    bottleStartY: chestTop + 6,
+    bottleEndY: Math.round(game.height * 0.3),
+  };
+}
+
+const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+
+function bottleY(l) {
+  if (state === 'waiting' || state === 'shaking') return l.bottleStartY;
+  if (state === 'rising') return l.bottleStartY + (l.bottleEndY - l.bottleStartY) * easeInOut(Math.min(1, stateTime / RISE_DURATION));
+  return l.bottleEndY + Math.sin(time * 2) * 2; // flotte doucement
+}
+
+// ---------- Déroulé ----------
+
+function openChest() {
+  if (state !== 'waiting') return;
+  ui.hidePrize();
+  chestMusic.rumble();
+  setState('shaking');
+}
+
+function onShakeEnd() {
+  flash = 0.35;
+  chestMusic.rise();
+  setState('rising');
+}
+
+function onRiseEnd() {
+  flash = 0.6;
+  chestMusic.fanfare();
+  burstSparkles(60);
+  ui.showPrize(PRIZE.title, PRIZE.subtitle);
+  setState('revealed');
+  setTimeout(() => {
+    if (state === 'revealed') ui.showAction('Le mot des potes', showMessage);
+  }, 1600);
 }
 
 async function showMessage() {
+  ui.hideAction();
+  ui.hidePrize();
   const records = [
     save.best.club ? `Le Sous-Sol : <strong>${save.best.club} %</strong>` : '',
     save.best.kart ? `Circuit des Pins : <strong>${formatTime(save.best.kart)}</strong>` : '',
@@ -48,35 +100,233 @@ async function showMessage() {
   game.go('hub', {});
 }
 
+// ---------- Effets ----------
+
+function burstSparkles(count) {
+  const l = layout();
+  const centerY = l.bottleEndY + BOTTLE_HEIGHT / 2;
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 30 + Math.random() * 90;
+    sparkles.push({
+      x: l.centerX,
+      y: centerY,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 0,
+      duration: 0.8 + Math.random() * 0.8,
+      color: SPARKLE_COLORS[Math.floor(Math.random() * SPARKLE_COLORS.length)],
+    });
+  }
+}
+
+function updateSparkles(dt, l) {
+  // Pendant la montée et après, des étincelles naissent autour de la bouteille.
+  if (state === 'rising' || state === 'revealed') {
+    const rate = state === 'rising' ? 14 : 8;
+    if (Math.random() < dt * rate) {
+      const y = bottleY(l);
+      sparkles.push({
+        x: l.centerX + (Math.random() - 0.5) * BOTTLE_WIDTH * 1.6,
+        y: y + Math.random() * BOTTLE_HEIGHT,
+        vx: 0,
+        vy: -10 - Math.random() * 10,
+        life: 0,
+        duration: 0.6 + Math.random() * 0.6,
+        color: SPARKLE_COLORS[Math.floor(Math.random() * SPARKLE_COLORS.length)],
+      });
+    }
+  }
+  for (const sparkle of sparkles) {
+    sparkle.life += dt;
+    sparkle.x += sparkle.vx * dt;
+    sparkle.y += sparkle.vy * dt;
+    sparkle.vx *= 0.96;
+    sparkle.vy *= 0.96;
+  }
+  sparkles = sparkles.filter((sparkle) => sparkle.life < sparkle.duration);
+}
+
+function resetStars() {
+  stars = Array.from({ length: 45 }, () => ({
+    x: Math.floor(Math.random() * game.width),
+    y: Math.floor(Math.random() * game.height * 0.75),
+    phase: Math.random() * Math.PI * 2,
+  }));
+}
+
+// ---------- Dessin ----------
+
+function drawBackground(ctx) {
+  ctx.fillStyle = '#0f0d1a';
+  ctx.fillRect(0, 0, game.width, game.height);
+  for (const star of stars) {
+    ctx.globalAlpha = 0.3 + 0.7 * Math.abs(Math.sin(time * 1.5 + star.phase));
+    ctx.fillStyle = '#f3efe6';
+    ctx.fillRect(star.x, star.y, 1, 1);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawLight(ctx, l) {
+  if (state === 'waiting' || state === 'shaking') return;
+  const strength = state === 'rising' ? Math.min(1, stateTime / 0.6) : 1;
+  const centerY = bottleY(l) + BOTTLE_HEIGHT / 2;
+
+  // Rayons qui tournent
+  ctx.save();
+  ctx.translate(l.centerX, centerY);
+  ctx.rotate(time * 0.4);
+  ctx.fillStyle = `rgba(255, 207, 74, ${0.16 * strength})`;
+  const rays = 12;
+  for (let i = 0; i < rays; i++) {
+    const angle = (i / rays) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(angle - 0.12) * 260, Math.sin(angle - 0.12) * 260);
+    ctx.lineTo(Math.cos(angle + 0.12) * 260, Math.sin(angle + 0.12) * 260);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Halo
+  const glow = ctx.createRadialGradient(l.centerX, centerY, 4, l.centerX, centerY, 70);
+  glow.addColorStop(0, `rgba(255, 240, 180, ${0.55 * strength})`);
+  glow.addColorStop(1, 'rgba(255, 207, 74, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, game.width, game.height);
+
+  // Colonne de lumière qui sort du coffre
+  ctx.fillStyle = `rgba(255, 230, 150, ${0.25 * strength})`;
+  ctx.fillRect(l.centerX - 18, 0, 36, l.chestTop);
+}
+
+function drawChestBack(ctx, l, shakeX) {
+  const x = Math.round(l.centerX - 22 + shakeX);
+  const open = state !== 'waiting' && state !== 'shaking';
+  if (open) {
+    // Couvercle ouvert, basculé vers l'arrière
+    ctx.fillStyle = '#5e3a1a';
+    ctx.fillRect(x, l.chestTop - 14, 44, 10);
+    ctx.fillStyle = '#ffcf4a';
+    ctx.fillRect(x, l.chestTop - 14, 44, 2);
+    ctx.fillStyle = '#1a0f08';
+    ctx.fillRect(x + 2, l.chestTop - 4, 40, 4);
+  }
+}
+
+function drawChestFront(ctx, l, shakeX) {
+  const x = Math.round(l.centerX - 22 + shakeX);
+  const y = l.chestTop;
+  const open = state !== 'waiting' && state !== 'shaking';
+
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.fillRect(x - 2, y + 24, 48, 3);
+  // Caisse
+  ctx.fillStyle = '#8a5a2b';
+  ctx.fillRect(x, y, 44, 24);
+  ctx.fillStyle = '#6b4220';
+  for (let line = 6; line < 24; line += 6) ctx.fillRect(x, y + line, 44, 1);
+  ctx.fillStyle = '#ffcf4a';
+  ctx.fillRect(x, y, 3, 24);
+  ctx.fillRect(x + 41, y, 3, 24);
+  ctx.fillRect(x, y, 44, 2);
+  // Serrure
+  ctx.fillStyle = '#ffcf4a';
+  ctx.fillRect(x + 18, y + 2, 8, 9);
+  ctx.fillStyle = '#3a2010';
+  ctx.fillRect(x + 21, y + 5, 2, 3);
+
+  if (!open) {
+    // Couvercle fermé
+    ctx.fillStyle = '#9b6632';
+    ctx.fillRect(x - 1, y - 11, 46, 11);
+    ctx.fillStyle = '#ffcf4a';
+    ctx.fillRect(x - 1, y - 11, 46, 2);
+    ctx.fillRect(x - 1, y - 11, 3, 11);
+    ctx.fillRect(x + 42, y - 11, 3, 11);
+    if (state === 'waiting') {
+      // Lueur qui s'échappe pour donner envie de toucher
+      const pulse = 0.35 + Math.sin(time * 4) * 0.25;
+      ctx.fillStyle = `rgba(255, 230, 150, ${pulse})`;
+      ctx.fillRect(x + 2, y - 1, 40, 2);
+    }
+  }
+}
+
+function drawHero(ctx, l) {
+  const jump = state === 'revealed' ? Math.abs(Math.sin(time * 5)) * 6 : 0;
+  const frame = state === 'revealed' ? Math.floor(time * 6) % 2 : 0;
+  drawSprite(ctx, PERSON_FRAMES[frame], HERO_PALETTE, l.centerX - 58, l.chestTop - 2 - jump, { scale: 2 });
+}
+
+function drawSparkles(ctx) {
+  for (const sparkle of sparkles) {
+    const fade = 1 - sparkle.life / sparkle.duration;
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = sparkle.color;
+    const x = Math.round(sparkle.x);
+    const y = Math.round(sparkle.y);
+    ctx.fillRect(x, y - 1, 1, 3);
+    ctx.fillRect(x - 1, y, 3, 1);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- Scène ----------
+
 export const endingScene = {
   enter() {
     time = 0;
-    resetConfetti();
+    flash = 0;
+    sparkles = [];
+    resetStars();
+    setState('waiting');
     ui.hideHud();
-    showMessage();
+    ui.showPrize('Un coffre…', 'Touche-le pour l\'ouvrir.');
   },
 
   exit() {
+    state = 'done';
+    ui.hidePrize();
+    ui.hideAction();
     ui.hideScreen();
+  },
+
+  pointerDown() {
+    openChest();
   },
 
   update(dt) {
     time += dt;
-    for (const piece of confetti) {
-      piece.y += piece.speed * dt;
-      piece.x += Math.sin(time * 2 + piece.sway) * 0.3;
-      if (piece.y > game.height) piece.y = -4;
-    }
+    stateTime += dt;
+    flash = Math.max(0, flash - dt);
+    if (state === 'shaking' && stateTime >= SHAKE_DURATION) onShakeEnd();
+    if (state === 'rising' && stateTime >= RISE_DURATION) onRiseEnd();
+    updateSparkles(dt, layout());
   },
 
   draw(ctx) {
-    ctx.fillStyle = '#1d1a2b';
-    ctx.fillRect(0, 0, game.width, game.height);
-    const frame = Math.floor(time * 3) % 2;
-    drawSprite(ctx, PERSON_FRAMES[frame], HERO_PALETTE, game.width / 2 - 10, game.height - 60, { scale: 2 });
-    for (const piece of confetti) {
-      ctx.fillStyle = piece.color;
-      ctx.fillRect(Math.round(piece.x), Math.round(piece.y), 2, 3);
+    const l = layout();
+    const shakeX = state === 'shaking' ? Math.round(Math.sin(stateTime * 50) * (1 + stateTime * 2)) : 0;
+
+    drawBackground(ctx);
+    drawLight(ctx, l);
+    drawChestBack(ctx, l, shakeX);
+    // La bouteille n'est visible qu'au-dessus du bord du coffre.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, game.width, l.chestTop);
+    ctx.clip();
+    drawSprite(ctx, BOTTLE, BOTTLE_PALETTE, l.centerX - BOTTLE_WIDTH / 2, bottleY(l), { scale: BOTTLE_SCALE });
+    ctx.restore();
+    drawChestFront(ctx, l, shakeX);
+    drawHero(ctx, l);
+    drawSparkles(ctx);
+
+    if (flash > 0) {
+      ctx.fillStyle = `rgba(255, 250, 230, ${Math.min(1, flash * 1.6)})`;
+      ctx.fillRect(0, 0, game.width, game.height);
     }
   },
 };

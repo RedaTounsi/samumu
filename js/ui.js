@@ -150,6 +150,53 @@ export function pop(text, kind = '') {
   item.addEventListener('animationend', () => item.remove());
 }
 
+// ---------- Pluie de cœurs ----------
+
+const HEART_SVG = '<svg viewBox="0 0 7 6" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" fill="COLOR">'
+  + '<rect x="1" y="0" width="2" height="1"/><rect x="4" y="0" width="2" height="1"/>'
+  + '<rect x="0" y="1" width="7" height="2"/><rect x="1" y="3" width="5" height="1"/>'
+  + '<rect x="2" y="4" width="3" height="1"/><rect x="3" y="5" width="1" height="1"/></svg>';
+const HEART_COLORS = ['#ff5a7a', '#e94f64', '#ff8fab', '#ffc2d1'];
+let heartTimer = null;
+
+function spawnHeart() {
+  const heart = document.createElement('div');
+  heart.className = 'heart';
+  heart.innerHTML = HEART_SVG.replace('COLOR', HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)]);
+  const size = 16 + Math.random() * 26;
+  heart.style.width = `${size}px`;
+  heart.style.left = `${Math.random() * 100}%`;
+  heart.style.animationDuration = `${2.6 + Math.random() * 2.2}s`;
+  heart.style.setProperty('--sway', `${(Math.random() - 0.5) * 80}px`);
+  heart.style.setProperty('--spin', `${(Math.random() - 0.5) * 40}deg`);
+  heart.addEventListener('animationend', () => heart.remove());
+  $('#hearts').append(heart);
+}
+
+export function startHeartRain() {
+  stopHeartRain();
+  for (let i = 0; i < 14; i++) setTimeout(spawnHeart, i * 40);
+  heartTimer = setInterval(spawnHeart, 110);
+}
+
+export function stopHeartRain() {
+  clearInterval(heartTimer);
+  heartTimer = null;
+}
+
+// ---------- Cadeau ----------
+
+export function showPrize(title, subtitle) {
+  const root = $('#prize');
+  root.querySelector('.prize-title').textContent = title;
+  root.querySelector('.prize-subtitle').textContent = subtitle;
+  root.hidden = false;
+}
+
+export function hidePrize() {
+  $('#prize').hidden = true;
+}
+
 // ---------- HUD ----------
 
 let backHandler = null;

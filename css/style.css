@@ -212,6 +212,62 @@ html, body {
   to { transform: none; opacity: 1; }
 }
 
+/* ---------- Pluie de cœurs ---------- */
+
+#hearts {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.heart {
+  position: absolute;
+  bottom: -40px;
+  width: 28px;
+  image-rendering: pixelated;
+  animation: heart-rise linear forwards;
+}
+@keyframes heart-rise {
+  0% { transform: translate(0, 0) scale(0.4) rotate(0deg); opacity: 0; }
+  10% { opacity: 1; }
+  50% { transform: translate(var(--sway), -50vh) scale(1) rotate(var(--spin)); }
+  100% { transform: translate(0, -110vh) scale(1.1) rotate(0deg); opacity: 0; }
+}
+
+/* ---------- Cadeau (fin du jeu) ---------- */
+
+#prize {
+  position: absolute;
+  left: 0; right: 0;
+  top: calc(var(--safe-top) + 9%);
+  text-align: center;
+  pointer-events: none;
+  padding: 0 16px;
+}
+.prize-title {
+  font-size: 34px;
+  font-weight: 900;
+  line-height: 1.1;
+  color: var(--accent);
+  text-shadow: 0 4px 0 #6b3d00, 0 0 24px rgba(255, 207, 74, 0.6);
+  animation: prize-in 700ms cubic-bezier(0.2, 1.6, 0.4, 1) both, prize-glow 1.6s ease-in-out 700ms infinite;
+}
+.prize-subtitle {
+  margin-top: 10px;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text);
+  text-shadow: 0 2px 0 #000;
+  animation: fade-in 500ms ease-out 600ms both;
+}
+@keyframes prize-in {
+  from { transform: scale(0.2) rotate(-8deg); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes prize-glow {
+  50% { text-shadow: 0 4px 0 #6b3d00, 0 0 40px rgba(255, 207, 74, 0.95); }
+}
+
 /* ---------- Écrans (titre, résultats, fin) ---------- */
 
 #screen {
@@ -291,3 +347,4 @@ html, body {
   width: 70%;
 }
 #action-btn:active { transform: translateX(-50%) translateY(5px); }
+.heart svg { display: block; width: 100%; height: auto; }

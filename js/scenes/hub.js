@@ -1,7 +1,7 @@
 // La carte vue de dessus : on touche une case pour s'y rendre, une porte pour entrer.
 
 import { game, formatTime } from '../game.js';
-import { drawSprite, PERSON_FRAMES, HERO_PALETTE, hash } from '../pixel.js';
+import { drawSprite, PERSON_FRAMES, GIRL_FRAMES, HERO_PALETTE, HEART, hash } from '../pixel.js';
 import * as ui from '../ui.js';
 import { sfx } from '../audio.js';
 import { save, persist, allDone } from '../storage.js';
@@ -9,7 +9,7 @@ import { INTRO, NPCS, DOORS, GATE_CLOSED } from '../content.js';
 
 const TILE = 14;
 
-// T arbre, . herbe, = chemin, f fleurs, ~ eau, R toit, W mur, 1-3 portes, G grille, a-b potes, S départ
+// T arbre, . herbe, = chemin, f fleurs, ~ eau, R toit, W mur, 1-3 portes, G grille, a-c filles, S départ
 const MAP = [
   'TTTTTTTTTTTTT',
   'TTTTTTGTTTTTT',
@@ -22,12 +22,12 @@ const MAP = [
   'T.=.=.=.=.=.T',
   'T.=========.T',
   'T.....=.....T',
-  'Tf.a..=.....T',
-  'T.....=..b.fT',
+  'Tf.b..=.....T',
+  'T.....=..c.fT',
   'T..~~.=.....T',
   'T.~~~~=..f..T',
   'T..~~.=.....T',
-  'T.....=.....T',
+  'T...a.=.....T',
   'Tf....=....fT',
   'T.....S.....T',
   'TTTTTTTTTTTTT',
@@ -47,10 +47,14 @@ const BUILDINGS = {
 const DOOR_ROW = 7;
 const DOOR_NUMBER = { club: '1', kart: '2', gym: '3' };
 
+// a Loline, b Lila, c Auriane
+const NPC_LETTERS = ['a', 'b', 'c'];
 const NPC_PALETTES = {
-  a: { ...HERO_PALETTE, h: '#c0392b', p: '#c0392b', t: '#27ae60' },
-  b: { ...HERO_PALETTE, h: '#3b2a20', p: '#3b2a20', s: '#9a6343', t: '#8e44ad' },
+  a: { h: '#3b2416', s: '#e8b48a', e: '#1b1b2a', t: '#e94f64', l: '#7a2a4a', b: '#f2f2f2' },
+  b: { h: '#e0b04a', s: '#f0c49c', e: '#1b1b2a', t: '#4fc3e9', l: '#2b2f4a', b: '#f2f2f2' },
+  c: { h: '#7a3b1e', s: '#d9a07a', e: '#1b1b2a', t: '#9b59d0', l: '#2b2f4a', b: '#1b1b2a' },
 };
+let floatingHearts = [];
 
 const ICONS = {
   note: ['...kk', '...kk', '...k.', '...k.', '.kkk.', 'kkkk.', '.kk..'],
@@ -246,7 +250,7 @@ function targetFromTile(col, row) {
     const doorCol = BUILDINGS[building].doorCol;
     return { goals: [[doorCol, DOOR_ROW + 1]], action: { type: 'door', number: DOOR_NUMBER[building] } };
   }
-  if (tile === 'a' || tile === 'b') return { goals: walkableNeighbours(col, row), action: { type: 'npc', id: tile, col, row } };
+  if (NPC_LETTERS.includes(tile)) return { goals: walkableNeighbours(col, row), action: { type: 'npc', id: tile, col, row } };
   if (tile === 'G') return { goals: [[col, row + 1]], action: { type: 'gate' } };
   return null;
 }
@@ -301,7 +305,9 @@ async function runAction() {
   if (action.type === 'npc') {
     const npc = NPCS[action.id];
     hero.flip = action.col < hero.col;
+    if (npc.hearts) ui.startHeartRain();
     await ui.dialogue(npc.lines.map((text) => ({ who: npc.name, text })));
+    if (npc.hearts) ui.stopHeartRain();
   }
 
   if (action.type === 'gate') {
@@ -359,10 +365,40 @@ function updateCamera(dt, instant = false) {
   cameraY = instant ? target : cameraY + (target - cameraY) * Math.min(1, dt * 6);
 }
 
-function drawPerson(ctx, palette, x, y, frame, flip) {
+function drawPerson(ctx, palette, x, y, frame, flip, frames = PERSON_FRAMES) {
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
   ctx.fillRect(Math.round(x - 4), Math.round(y + 5), 8, 2);
-  drawSprite(ctx, PERSON_FRAMES[frame], palette, x - 5, y + TILE / 2 - 14, { flip });
+  drawSprite(ctx, frames[frame], palette, x - 5, y + TILE / 2 - 14, { flip });
+}
+
+// Petits cœurs qui montent autour des filles marquées « hearts ».
+function updateHearts(dt) {
+  for (const letter of NPC_LETTERS) {
+    if (!NPCS[letter].hearts) continue;
+    const row = MAP.findIndex((line) => line.includes(letter));
+    const col = MAP[row].indexOf(letter);
+    if (Math.random() < dt * 2.2) {
+      floatingHearts.push({
+        x: col * TILE + TILE / 2 + (Math.random() - 0.5) * 14,
+        y: row * TILE,
+        life: 0,
+        duration: 1.4 + Math.random() * 0.6,
+        sway: Math.random() * Math.PI * 2,
+      });
+    }
+  }
+  floatingHearts = floatingHearts.filter((heart) => (heart.life += dt) < heart.duration);
+}
+
+function drawHearts(ctx) {
+  for (const heart of floatingHearts) {
+    const progress = heart.life / heart.duration;
+    const x = heart.x + Math.sin(heart.life * 4 + heart.sway) * 3 - 3;
+    const y = heart.y - progress * 18 - cameraY;
+    ctx.globalAlpha = progress < 0.2 ? progress * 5 : 1 - (progress - 0.2) / 0.8;
+    drawSprite(ctx, HEART, { r: '#ff5a7a' }, x, y);
+  }
+  ctx.globalAlpha = 1;
 }
 
 function drawIconBadge(ctx, building, done) {
@@ -461,6 +497,7 @@ export const hubScene = {
     time += dt;
     gateGlow += dt;
     updateHero(dt);
+    updateHearts(dt);
     updateCamera(dt);
   },
 
@@ -476,14 +513,15 @@ export const hubScene = {
     for (let row = 0; row < ROWS; row++) {
       for (let col = 0; col < COLS; col++) {
         const tile = MAP[row][col];
-        if (tile !== 'a' && tile !== 'b') continue;
+        if (!NPC_LETTERS.includes(tile)) continue;
         const x = col * TILE + TILE / 2;
         const y = row * TILE + TILE / 2;
-        people.push({ y, draw: () => drawPerson(ctx, NPC_PALETTES[tile], x, y - cameraY, idleFrame, hero.x < x) });
+        people.push({ y, draw: () => drawPerson(ctx, NPC_PALETTES[tile], x, y - cameraY, idleFrame, hero.x < x, GIRL_FRAMES) });
       }
     }
     const heroFrame = hero.path.length ? Math.floor(hero.walkTime * 8) % 2 : 0;
     people.push({ y: hero.y, draw: () => drawPerson(ctx, HERO_PALETTE, hero.x, hero.y - cameraY, heroFrame, hero.flip) });
     people.sort((a, b) => a.y - b.y).forEach((person) => person.draw());
+    drawHearts(ctx);
   },
 };

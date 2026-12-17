@@ -3,27 +3,38 @@
 
 export const HERO_NAME = 'Samumu';
 
+export const INTRO_SPEAKER = 'Reda';
+
 export const INTRO = [
-  { who: 'Un pote', text: `${HERO_NAME} ! T'es enfin là.` },
-  { who: 'Un pote', text: 'Tout le monde t\'attend derrière la grande grille, au nord.' },
-  { who: 'Un pote', text: 'Pour l\'ouvrir, il faut trois sceaux : un au club, un au circuit, un à la salle.' },
-  { who: 'Un pote', text: 'Touche l\'écran pour te déplacer. Touche une porte pour entrer.' },
+  { who: INTRO_SPEAKER, text: `${HERO_NAME} ! T'es enfin là.` },
+  { who: INTRO_SPEAKER, text: 'Derrière la grande grille, au nord, il y a un cadeau pour toi.' },
+  { who: INTRO_SPEAKER, text: 'Pour l\'ouvrir, il te faut trois sceaux : un au club, un au circuit, un à la salle.' },
+  { who: INTRO_SPEAKER, text: 'Touche l\'écran pour te déplacer, touche une porte pour entrer. Va chercher ton cadeau !' },
 ];
 
-// Personnages sur la carte (provisoire).
+// Les filles sur la carte. hearts : cœurs autour d'elle et pendant son dialogue.
+// Répliques provisoires, à remplacer par les vraies.
 export const NPCS = {
   a: {
-    name: 'Pote au bonnet',
+    name: 'Loline',
+    hearts: true,
     lines: [
-      'Paraît que le Videur ne laisse entrer que ceux qui tiennent le tempo.',
-      'Tape pile sur le beat. Pas avant, pas après.',
+      `Mon ${HERO_NAME} ! Je savais que tu viendrais.`,
+      'Ramène les trois sceaux, je t\'attends de l\'autre côté.',
     ],
   },
   b: {
-    name: 'Pote en survêt',
+    name: 'Lila',
     lines: [
-      'Au circuit, lâche jamais l\'accélérateur. De toute façon y en a pas.',
-      'Les flèches jaunes au sol, c\'est du turbo. Vise-les.',
+      'Le Videur du Sous-Sol ne laisse passer que ceux qui tiennent le tempo.',
+      'Tape pile sur le beat. Pas avant, pas après.',
+    ],
+  },
+  c: {
+    name: 'Auriane',
+    lines: [
+      'Au circuit, les flèches jaunes au sol, c\'est du turbo.',
+      'Et à la salle, vise le milieu de la zone verte.',
     ],
   },
 };
@@ -50,6 +61,12 @@ export const DOORS = {
 };
 
 export const GATE_CLOSED = 'La grille est fermée. Il manque encore des sceaux.';
+
+// Le cadeau qui sort du coffre à la fin.
+export const PRIZE = {
+  title: 'Rhum arrangé obtenu !',
+  subtitle: `Va réclamer ta bouteille à ${INTRO_SPEAKER}.`,
+};
 
 // Mot du groupe affiché à la fin (provisoire).
 export const ENDING = {

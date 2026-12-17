@@ -1,10 +1,10 @@
 // Sprites en pixel art, décrits ligne par ligne. Un caractère = un pixel, '.' = vide.
 
 export const HERO_PALETTE = {
-  h: '#2b1d14', // cheveux
+  h: '#141018', // cheveux
   p: '#e94f64', // casque audio
-  s: '#e0a77c', // peau
-  e: '#1b1b2a', // yeux
+  s: '#6b4430', // peau
+  e: '#f3efe6', // yeux
   t: '#2f6fd6', // débardeur
   l: '#2b2f4a', // short
   b: '#f2f2f2', // baskets
@@ -28,6 +28,74 @@ export const PERSON_FRAMES = [
   [...PERSON_TOP, '..ll..ll..', '..bb..bb..'],
   [...PERSON_TOP, '..ll..ll..', '.bb....bb.'],
 ];
+
+// Filles : cheveux longs et jupe.
+const GIRL_TOP = [
+  '...hhhh...',
+  '..hhhhhh..',
+  '.hhhhhhhh.',
+  '.hssssssh.',
+  '.hsessesh.',
+  '.hssssssh.',
+  '.hhsssshh.',
+  '.tttttttt.',
+  'stttttttts',
+  's.tttttt.s',
+  '.llllllll.',
+];
+
+export const GIRL_FRAMES = [
+  [...GIRL_TOP, '..ss..ss..', '..bb..bb..'],
+  [...GIRL_TOP, '..ss..ss..', '.bb....bb.'],
+];
+
+export const HEART = [
+  '.rr.rr.',
+  'rrrrrrr',
+  'rrrrrrr',
+  '.rrrrr.',
+  '..rrr..',
+  '...r...',
+];
+
+// Bouteille de rhum arrangé : bouchon, verre, rhum ambré, fruits et vanille.
+export const BOTTLE = [
+  '......cccc......',
+  '......cccc......',
+  '......gggg......',
+  '......gwag......',
+  '......gwag......',
+  '.....gwaaag.....',
+  '....gwaaaaag....',
+  '...gwaaaaaaag...',
+  '..gwaaooaaaaag..',
+  '..gwaooooayaag..',
+  '..gwaaooaayyag..',
+  '..gllllllllllg..',
+  '..glrrrrrrrrlg..',
+  '..gllllllllllg..',
+  '..gwavaaaoaaag..',
+  '..gwaavaaooaag..',
+  '..gwayavaooaag..',
+  '..gwyyaavaaaag..',
+  '..gwaaaaavaoag..',
+  '..gwaooaaaaaag..',
+  '..gwaaaayyaaag..',
+  '...gaaaaaaaag...',
+  '....gggggggg....',
+];
+
+export const BOTTLE_PALETTE = {
+  c: '#8a5a2b',
+  g: '#cfe3ea',
+  w: '#ffffff',
+  a: '#d4881e',
+  o: '#ff9f1c',
+  y: '#ffd23f',
+  v: '#3a2010',
+  l: '#f3e6c4',
+  r: '#c0392b',
+};
 
 export const BOUNCER = [
   '.....ssssss.....',

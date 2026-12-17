@@ -165,7 +165,7 @@ function drawBench(ctx, l) {
 
 function drawLifter(ctx, l, barY) {
   const strain = state === 'failing' || (state === 'lifting' && stateTime < 0.3);
-  const skin = strain ? '#e58a6f' : '#e0a77c';
+  const skin = strain ? '#8a4a33' : '#6b4430';
   // Jambes
   ctx.fillStyle = '#2b2f4a';
   ctx.fillRect(86, l.benchTop - 9, 18, 6);
@@ -178,12 +178,12 @@ function drawLifter(ctx, l, barY) {
   // Tête et casque
   ctx.fillStyle = skin;
   ctx.fillRect(36, l.benchTop - 12, 11, 10);
-  ctx.fillStyle = '#2b1d14';
+  ctx.fillStyle = '#141018';
   ctx.fillRect(34, l.benchTop - 12, 4, 10);
   ctx.fillRect(36, l.benchTop - 13, 9, 2);
   ctx.fillStyle = '#e94f64';
   ctx.fillRect(38, l.benchTop - 14, 3, 13);
-  ctx.fillStyle = '#1b1b2a';
+  ctx.fillStyle = '#f3efe6';
   ctx.fillRect(44, l.benchTop - 9, 1, 2);
   // Bras : épaule → coude → barre
   const extension = (l.barLow - barY) / (l.barLow - l.barHigh);
