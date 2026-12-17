@@ -1,0 +1,186 @@
+// Interface HTML par-dessus le canvas : HUD, dialogues, écrans, textes qui sautent.
+
+import { sfx } from './audio.js';
+
+const $ = (selector) => document.querySelector(selector);
+
+let dialogOpen = false;
+
+export function isBusy() {
+  return dialogOpen || !$('#screen').hidden;
+}
+
+export function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function makeButton({ label, primary }, onPress) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'btn ' + (primary ? 'btn-primary' : 'btn-ghost');
+  button.textContent = label;
+  button.addEventListener('click', (event) => {
+    event.stopPropagation();
+    sfx.select();
+    onPress();
+  });
+  return button;
+}
+
+// ---------- Dialogue ----------
+// lines : [{ who, text }], choices : [{ label, value, primary }]
+// Renvoie la valeur du choix, ou null s'il n'y a pas de choix.
+
+export function dialogue(lines, choices = []) {
+  return new Promise((resolve) => {
+    const root = $('#dialog');
+    const whoEl = root.querySelector('.dialog-who');
+    const textEl = root.querySelector('.dialog-text');
+    const nextEl = root.querySelector('.dialog-next');
+    const choicesEl = root.querySelector('.dialog-choices');
+
+    let index = 0;
+    let typing = false;
+    let timer = null;
+
+    const isLastLine = () => index === lines.length - 1;
+
+    function showLine() {
+      const line = lines[index];
+      whoEl.textContent = line.who || '';
+      textEl.textContent = '';
+      choicesEl.innerHTML = '';
+      nextEl.hidden = true;
+      typing = true;
+      let shown = 0;
+      timer = setInterval(() => {
+        shown++;
+        textEl.textContent = line.text.slice(0, shown);
+        if (shown % 3 === 0) sfx.talk();
+        if (shown >= line.text.length) finishTyping();
+      }, 24);
+    }
+
+    function finishTyping() {
+      clearInterval(timer);
+      typing = false;
+      textEl.textContent = lines[index].text;
+      if (isLastLine() && choices.length) {
+        choices.forEach((choice) => choicesEl.append(makeButton(choice, () => close(choice.value))));
+      } else {
+        nextEl.hidden = false;
+      }
+    }
+
+    function onTap() {
+      if (typing) return finishTyping();
+      if (isLastLine()) {
+        if (!choices.length) {
+          sfx.tap();
+          close(null);
+        }
+        return;
+      }
+      index++;
+      sfx.tap();
+      showLine();
+    }
+
+    function close(value) {
+      clearInterval(timer);
+      root.removeEventListener('pointerdown', onTap);
+      root.hidden = true;
+      dialogOpen = false;
+      resolve(value);
+    }
+
+    dialogOpen = true;
+    root.hidden = false;
+    root.addEventListener('pointerdown', onTap);
+    showLine();
+  });
+}
+
+// ---------- Écran plein (titre, résultats, fin) ----------
+// body est du HTML déjà échappé par l'appelant.
+
+export function showScreen({ title, body = '', buttons = [], className = '' }) {
+  return new Promise((resolve) => {
+    const root = $('#screen');
+    root.className = className;
+    root.querySelector('.screen-title').textContent = title;
+    root.querySelector('.screen-body').innerHTML = body;
+    const buttonsEl = root.querySelector('.screen-buttons');
+    buttonsEl.innerHTML = '';
+    buttons.forEach((button) => {
+      buttonsEl.append(makeButton(button, () => {
+        root.hidden = true;
+        resolve(button.value);
+      }));
+    });
+    root.hidden = false;
+  });
+}
+
+export function hideScreen() {
+  $('#screen').hidden = true;
+}
+
+// ---------- Texte qui saute au centre ----------
+
+export function pop(text, kind = '') {
+  const item = document.createElement('div');
+  item.className = 'pop-item ' + kind;
+  item.textContent = text;
+  const root = $('#pop');
+  root.innerHTML = '';
+  root.append(item);
+  item.addEventListener('animationend', () => item.remove());
+}
+
+// ---------- HUD ----------
+
+let backHandler = null;
+
+$('#hud-back').addEventListener('click', () => {
+  sfx.tap();
+  if (backHandler) backHandler();
+});
+
+export function showHud({ title = '', info = '', onBack = null }) {
+  $('#hud').hidden = false;
+  $('#hud-title').textContent = title;
+  $('#hud-info').textContent = info;
+  $('#hud-back').hidden = !onBack;
+  backHandler = onBack;
+}
+
+export function setHudInfo(text) {
+  $('#hud-info').textContent = text;
+}
+
+export function hideHud() {
+  $('#hud').hidden = true;
+  backHandler = null;
+}
+
+// ---------- Gros bouton d'action ----------
+
+let actionHandler = null;
+
+$('#action-btn').addEventListener('pointerdown', (event) => {
+  event.preventDefault();
+  if (actionHandler) actionHandler();
+});
+
+export function showAction(label, onPress) {
+  const button = $('#action-btn');
+  button.textContent = label;
+  button.hidden = false;
+  actionHandler = onPress;
+}
+
+export function hideAction() {
+  $('#action-btn').hidden = true;
+  actionHandler = null;
+}

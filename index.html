@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#14121f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Samumu">
+  <title>Samumu</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="game"></canvas>
+
+    <header id="hud" hidden>
+      <button id="hud-back" class="btn btn-small" type="button">‹ Carte</button>
+      <div id="hud-title"></div>
+      <div id="hud-info"></div>
+    </header>
+
+    <div id="pop" aria-live="polite"></div>
+
+    <div id="dialog" hidden>
+      <div class="dialog-box">
+        <div class="dialog-who"></div>
+        <div class="dialog-text"></div>
+        <div class="dialog-next">▼</div>
+        <div class="dialog-choices"></div>
+      </div>
+    </div>
+
+    <div id="screen" hidden>
+      <div class="screen-card">
+        <h1 class="screen-title"></h1>
+        <div class="screen-body"></div>
+        <div class="screen-buttons"></div>
+      </div>
+    </div>
+
+    <button id="action-btn" class="btn btn-primary btn-big" type="button" hidden></button>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
