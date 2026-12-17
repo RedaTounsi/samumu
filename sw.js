@@ -1,7 +1,7 @@
 // Met le jeu en cache pour qu'il marche hors ligne.
 // Monter CACHE_VERSION à chaque mise en ligne pour que les téléphones récupèrent la nouvelle version.
 
-const CACHE_VERSION = 'samumu-v2';
+const CACHE_VERSION = 'samumu-v3';
 const FILES = [
   './',
   'index.html',
@@ -25,7 +25,7 @@ const FILES = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE_VERSION).then((cache) => cache.addAll(FILES)));
+  event.waitUntil(caches.open(CACHE_VERSION).then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' })))));
   self.skipWaiting();
 });
 
@@ -37,10 +37,12 @@ self.addEventListener('activate', (event) => {
 });
 
 // Réseau d'abord (pour voir les mises à jour), cache si hors ligne.
+// « no-cache » : on redemande toujours au serveur, sinon le navigateur ressert ses copies
+// pendant 10 minutes après une mise en ligne.
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
+  if (event.request.method !== 'GET' || !event.request.url.startsWith(self.location.origin)) return;
   event.respondWith(
-    fetch(event.request)
+    fetch(new Request(event.request.url, { cache: 'no-cache' }))
       .then((response) => {
         const copy = response.clone();
         caches.open(CACHE_VERSION).then((cache) => cache.put(event.request, copy));
