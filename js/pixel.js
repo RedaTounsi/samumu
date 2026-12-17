@@ -83,6 +83,26 @@ export const MERLIN_PALETTE = {
   k: '#3a2a1e',
 };
 
+// Filles de la carte : cheveux longs ondulés, avec options (lunettes, manteau, sac, talons).
+export function girlFrames({ glasses = false, bag = false, heels = false } = {}) {
+  const top = [
+    '...hhhh...',
+    '..hhhhhh..',
+    '.hhhhhhhh.',
+    '.hssssssh.',
+    glasses ? '.hgeggegh.' : '.hsessesh.',
+    'hhsssssshh',
+    '.hhsssshh.',
+    'htttttttth',
+    'hhtttttthh',
+    's.tttttt.s',
+    bag ? '.llllllllk' : '.llllllll.',
+    bag ? '..ss..ss.k' : '..ss..ss..',
+  ];
+  const feet = heels ? ['..b....b..', '.b....b...'] : ['..bb..bb..', '.bb....bb.'];
+  return [[...top, feet[0]], [...top, feet[1]]];
+}
+
 export const HEART = [
   '.rr.rr.',
   'rrrrrrr',

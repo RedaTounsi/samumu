@@ -232,6 +232,19 @@ export function stopHeartRain() {
   heartTimer = null;
 }
 
+// ---------- Nom du pote (écran d'intro) ----------
+
+export function showVersus(name, place) {
+  const root = $('#vs');
+  root.querySelector('.vs-name').textContent = name;
+  root.querySelector('.vs-place').textContent = place;
+  root.hidden = false;
+}
+
+export function hideVersus() {
+  $('#vs').hidden = true;
+}
+
 // ---------- Cadeau ----------
 
 export function showPrize(title, subtitle) {

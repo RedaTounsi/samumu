@@ -11,6 +11,7 @@ import { endingScene } from './scenes/ending.js';
 import { houseScene, chapelScene } from './scenes/rooms.js';
 import { barScene } from './scenes/bar.js';
 import { frisbeeScene } from './scenes/frisbee.js';
+import { introScene } from './scenes/intro.js';
 import { HERO_NAME } from './content.js';
 import { allDone, resetProgress } from './storage.js';
 
@@ -28,6 +29,7 @@ game.scenes = {
   bar: barScene,
   house: houseScene,
   chapel: chapelScene,
+  intro: introScene,
   ending: endingScene,
 };
 
@@ -58,7 +60,7 @@ canvas.addEventListener('pointerdown', (event) => {
   event.preventDefault();
   unlockAudio();
   const { x, y } = toGameCoordinates(event);
-  if (game.current && game.current.pointerDown) game.current.pointerDown(x, y, event.pointerId);
+  if (game.current && game.current.pointerDown) game.current.pointerDown(x, y, event.pointerId, event.timeStamp);
 });
 canvas.addEventListener('pointermove', (event) => {
   const { x, y } = toGameCoordinates(event);

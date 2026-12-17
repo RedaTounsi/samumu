@@ -237,6 +237,37 @@ html, body {
   to { transform: none; opacity: 1; }
 }
 
+/* ---------- Écran d'intro des maisons ---------- */
+
+#vs {
+  position: absolute;
+  right: 16px;
+  top: calc(var(--safe-top) + 22%);
+  max-width: 48%;
+  text-align: right;
+  pointer-events: none;
+  animation: vs-in 450ms cubic-bezier(0.2, 1.4, 0.4, 1) 150ms both;
+}
+.vs-name {
+  font-size: 40px;
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--text);
+  text-shadow: 0 4px 0 #000;
+}
+.vs-place {
+  margin-top: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--accent);
+  text-shadow: 0 2px 0 #000;
+}
+@keyframes vs-in {
+  from { transform: translateX(60px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
 /* ---------- Pluie de cœurs ---------- */
 
 #hearts {

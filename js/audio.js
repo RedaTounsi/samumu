@@ -31,6 +31,17 @@ export function outputLatency() {
   return (audioCtx.outputLatency || 0) + (audioCtx.baseLatency || 0);
 }
 
+// Moment de la musique qui sort des haut-parleurs à l'instant perfMs (horloge performance.now).
+// getOutputTimestamp tient compte de la vraie latence du téléphone, quand le navigateur la donne.
+export function heardTime(perfMs = performance.now()) {
+  if (!audioCtx) return 0;
+  const stamp = audioCtx.getOutputTimestamp ? audioCtx.getOutputTimestamp() : null;
+  if (stamp && stamp.contextTime > 0 && stamp.performanceTime > 0) {
+    return stamp.contextTime + (perfMs - stamp.performanceTime) / 1000;
+  }
+  return audioCtx.currentTime - outputLatency() + (perfMs - performance.now()) / 1000;
+}
+
 function createNoiseBuffer() {
   const length = audioCtx.sampleRate;
   const buffer = audioCtx.createBuffer(1, length, audioCtx.sampleRate);
@@ -88,6 +99,12 @@ export const drums = {
   bass(time, freq, duration) {
     tone({ freq, type: 'sawtooth', time, volume: 0.16, attack: 0.01, release: duration });
   },
+  // Note jouée par le joueur quand il tape une piste.
+  lead(freq, strong) {
+    const time = now();
+    tone({ freq, type: 'triangle', time, volume: strong ? 0.28 : 0.12, attack: 0.003, release: 0.25 });
+    tone({ freq: freq * 2, type: 'square', time, volume: strong ? 0.05 : 0.02, attack: 0.003, release: 0.12 });
+  },
   stab(time, freq) {
     tone({ freq, type: 'square', time, volume: 0.06, attack: 0.005, release: 0.09 });
     tone({ freq: freq * 1.5, type: 'square', time, volume: 0.04, attack: 0.005, release: 0.09 });
@@ -131,29 +148,30 @@ export const sfx = {
   },
 };
 
-// ---------- Moteur du kart ----------
+// ---------- Roulement du kart ----------
+// Un souffle doux de pneus sur la route (bruit filtré), plus fort quand ça va vite.
 
 export function createEngine() {
   if (!audioCtx) return { setSpeed() {}, stop() {} };
-  const osc = audioCtx.createOscillator();
+  const source = audioCtx.createBufferSource();
+  source.buffer = noiseBuffer;
+  source.loop = true;
   const filter = audioCtx.createBiquadFilter();
-  const gain = audioCtx.createGain();
-  osc.type = 'sawtooth';
-  osc.frequency.value = 50;
   filter.type = 'lowpass';
-  filter.frequency.value = 500;
-  gain.gain.value = 0.0001;
-  gain.gain.exponentialRampToValueAtTime(0.05, now() + 0.3);
-  osc.connect(filter).connect(gain).connect(master);
-  osc.start();
+  filter.frequency.value = 250;
+  filter.Q.value = 0.4;
+  const gain = audioCtx.createGain();
+  gain.gain.value = 0;
+  source.connect(filter).connect(gain).connect(master);
+  source.start();
   return {
     setSpeed(ratio) {
-      osc.frequency.setTargetAtTime(45 + ratio * 90, now(), 0.05);
-      filter.frequency.setTargetAtTime(400 + ratio * 900, now(), 0.05);
+      gain.gain.setTargetAtTime(0.012 + ratio * 0.05, now(), 0.1);
+      filter.frequency.setTargetAtTime(220 + ratio * 520, now(), 0.1);
     },
     stop() {
-      gain.gain.setTargetAtTime(0.0001, now(), 0.08);
-      osc.stop(now() + 0.4);
+      gain.gain.setTargetAtTime(0, now(), 0.08);
+      source.stop(now() + 0.5);
     },
   };
 }

@@ -2,6 +2,7 @@
 
 import { game } from '../game.js';
 import { drawSprite } from '../pixel.js';
+import { character, CHARACTER_SIZE } from '../characters.js';
 import * as ui from '../ui.js';
 import { sfx } from '../audio.js';
 import { save, persist, gainBodycount } from '../storage.js';
@@ -12,32 +13,7 @@ const SECONDS_PER_GLASS = 1.3;
 const REFILL_DURATION = 0.35;
 const WATCH_GRACE = 0.12; // petit délai avant que Noé « voie » vraiment
 
-const NOE_FRONT = [
-  '...hhhh...',
-  '..hhhhhh..',
-  '.hhhhhhhh.',
-  '.hssssssh.',
-  '.hsessesh.',
-  '..ssssss..',
-  '...ssss...',
-  '.tttttttt.',
-  'stttttttts',
-  'stttttttts',
-];
-const NOE_BACK = [
-  '...hhhh...',
-  '..hhhhhh..',
-  '.hhhhhhhh.',
-  '.hhhhhhhh.',
-  '.hhhhhhhh.',
-  '..hhhhhh..',
-  '...ssss...',
-  '.tttttttt.',
-  'stttttttts',
-  'stttttttts',
-];
-const NOE_PALETTE = { h: '#4a2c1a', s: '#e8b48a', e: '#1b1b2a', t: '#1e1e28' };
-const NOE_SCALE = 4;
+const NOE_SCALE = 3;
 const BOTTLE_COLORS = ['#c0392b', '#2a9d8f', '#ffcf4a', '#8e44ad', '#3b7dd8', '#d4881e', '#5fd38d'];
 
 let state = 'playing'; // playing → caught | over
@@ -181,20 +157,22 @@ function drawBarRoom(ctx, l) {
 }
 
 function drawNoe(ctx, l) {
-  const sprite = noe.mode === 'back' ? NOE_BACK : NOE_FRONT;
-  const width = sprite[0].length * NOE_SCALE;
+  const sprite = character('noe', { back: noe.mode === 'back' });
+  const width = CHARACTER_SIZE.width * NOE_SCALE;
   const x = Math.round(game.width / 2 - width / 2);
   const wobble = noe.mode === 'turning' ? Math.round(Math.sin(time * 40)) : 0;
-  const y = l.counterY - sprite.length * NOE_SCALE + 2;
-  drawSprite(ctx, sprite, NOE_PALETTE, x + wobble, y, { scale: NOE_SCALE });
+  const y = l.counterY - 19 * NOE_SCALE + 6; // la taille arrive au niveau du comptoir
+  drawSprite(ctx, sprite.rows, sprite.palette, x + wobble, y, { scale: NOE_SCALE });
 
   // Bras qui essuie les bouteilles quand il est de dos
   if (noe.mode === 'back') {
-    const armX = x + width - 6 + Math.round(Math.sin(time * 8) * 4);
-    ctx.fillStyle = NOE_PALETTE.s;
-    ctx.fillRect(armX, y + 22, 6, 6);
+    const armX = x + width - 8 + Math.round(Math.sin(time * 8) * 4);
+    ctx.fillStyle = sprite.palette.t;
+    ctx.fillRect(armX, y + 30, 7, 9);
+    ctx.fillStyle = sprite.palette.s;
+    ctx.fillRect(armX, y + 24, 7, 6);
     ctx.fillStyle = '#f3efe6';
-    ctx.fillRect(armX - 1, y + 18, 8, 5);
+    ctx.fillRect(armX - 1, y + 19, 9, 6);
   }
 
   // Bulle « ? » pendant qu'il se retourne, « ! » quand il regarde

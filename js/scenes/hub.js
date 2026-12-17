@@ -1,7 +1,7 @@
 // La carte vue de dessus : on touche une case pour s'y rendre, une porte pour entrer.
 
-import { game, formatTime } from '../game.js';
-import { drawSprite, PERSON_FRAMES, GIRL_FRAMES, MERLIN_FRAMES, MERLIN_PALETTE, HERO_PALETTE, HEART, hash } from '../pixel.js';
+import { game } from '../game.js';
+import { drawSprite, PERSON_FRAMES, girlFrames, MERLIN_FRAMES, MERLIN_PALETTE, HERO_PALETTE, HEART, hash } from '../pixel.js';
 import * as ui from '../ui.js';
 import { sfx } from '../audio.js';
 import { save, persist, allDone, bodycount, gainBodycount, BODYCOUNT_KEYS } from '../storage.js';
@@ -58,11 +58,18 @@ const DOOR_TILES = BUILDINGS.map((building) => building.door).join('');
 
 // a Loline, b Lila, c Auriane
 const NPC_LETTERS = ['a', 'b', 'c'];
+// Toutes brunes aux cheveux longs ondulés. Lila : manteau, talons, sac. Auriane : lunettes, tout en noir.
 const NPC_PALETTES = {
   a: { h: '#3b2416', s: '#e8b48a', e: '#1b1b2a', t: '#e94f64', l: '#7a2a4a', b: '#f2f2f2' },
-  b: { h: '#e0b04a', s: '#f0c49c', e: '#1b1b2a', t: '#4fc3e9', l: '#2b2f4a', b: '#f2f2f2' },
-  c: { h: '#7a3b1e', s: '#d9a07a', e: '#1b1b2a', t: '#9b59d0', l: '#2b2f4a', b: '#1b1b2a' },
+  b: { h: '#4a2c1a', s: '#f0c49c', e: '#1b1b2a', t: '#b07a45', l: '#b07a45', b: '#1b1b22', k: '#c0392b' },
+  c: { h: '#2a1a10', s: '#e8b48a', e: '#1b1b2a', g: '#101014', t: '#1b1b22', l: '#26262e', b: '#101014' },
 };
+const NPC_FRAMES = {
+  a: girlFrames(),
+  b: girlFrames({ bag: true, heels: true }),
+  c: girlFrames({ glasses: true }),
+};
+let acrobaticsTime = -1; // Loline fait des galipettes pendant qu'on lui parle
 let floatingHearts = [];
 
 const ICONS = {
@@ -291,16 +298,6 @@ function onTap(x, y) {
 
 // ---------- Actions ----------
 
-function bestText(key) {
-  const best = save.best[key];
-  if (key === 'club') return best ? `${best} % de précision` : '';
-  if (key === 'kart') return best ? formatTime(best) : '';
-  if (key === 'gym') return best ? `${best} kg` : '';
-  if (key === 'frisbee') return best !== null ? `victoire en n'encaissant que ${best} point${best > 1 ? 's' : ''}` : '';
-  if (key === 'bar') return best ? `${best} verres` : '';
-  return '';
-}
-
 async function runAction() {
   const action = hero.action;
   hero.action = null;
@@ -308,14 +305,8 @@ async function runAction() {
 
   if (action.type === 'door') {
     const door = DOORS[action.number];
-    const best = bestText(door.key);
-    const status = door.counts !== false && save.done[door.key] ? `${COUNTER_NAME} obtenu.` : '';
-    const extra = [status, best && `Record : ${best}`].filter(Boolean).join('  ·  ');
-    const choice = await ui.dialogue(
-      [{ who: door.name, text: door.text + (extra ? `\n${extra}` : '') }],
-      [{ label: 'Plus tard', value: false }, { label: 'Entrer', value: true, primary: true }],
-    );
-    if (choice) game.go(door.scene, { door: action.number });
+    sfx.select();
+    game.go(door.scene === 'house' ? 'house' : 'intro', { door: action.number });
   }
 
   if (action.type === 'npc') {
@@ -323,9 +314,15 @@ async function runAction() {
     hero.flip = action.col < hero.col;
     const afterStain = npc.linesAfterStain && save.stainFound;
     const lines = afterStain ? npc.linesAfterStain : npc.lines;
-    if (npc.hearts) ui.startHeartRain();
+    if (npc.hearts) {
+      ui.startHeartRain();
+      acrobaticsTime = 0;
+    }
     await ui.dialogue(lines.map((text) => ({ who: npc.name, text })));
-    if (npc.hearts) ui.stopHeartRain();
+    if (npc.hearts) {
+      ui.stopHeartRain();
+      acrobaticsTime = -1;
+    }
     if (afterStain && gainBodycount('loline')) celebrateBodycount();
   }
 
@@ -414,6 +411,38 @@ function drawPerson(ctx, palette, x, y, frame, flip, frames = PERSON_FRAMES) {
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
   ctx.fillRect(Math.round(x - 4), Math.round(y + 5), 8, 2);
   drawSprite(ctx, sprite, palette, x - 5, y + TILE / 2 - sprite.length - 1, { flip });
+}
+
+// Enchaînement de figures : salto, roue, petits sauts, roue dans l'autre sens.
+const ACROBATICS = [
+  { type: 'flip', duration: 0.7, spin: 1 },
+  { type: 'wheel', duration: 0.8, dir: 1 },
+  { type: 'hop', duration: 0.5 },
+  { type: 'wheel', duration: 0.8, dir: -1 },
+  { type: 'flip', duration: 0.7, spin: -1 },
+  { type: 'hop', duration: 0.4 },
+];
+const ACROBATICS_CYCLE = ACROBATICS.reduce((sum, move) => sum + move.duration, 0);
+
+function acrobaticPose(t) {
+  let local = t % ACROBATICS_CYCLE;
+  const move = ACROBATICS.find((m) => (local -= m.duration) < 0);
+  const p = 1 + local / move.duration;
+  if (move.type === 'flip') return { dx: 0, dy: -Math.sin(Math.PI * p) * 16, angle: move.spin * Math.PI * 2 * p };
+  if (move.type === 'wheel') return { dx: move.dir * Math.sin(Math.PI * p) * 18, dy: -Math.sin(Math.PI * p) * 4, angle: move.dir * Math.PI * 2 * p };
+  return { dx: 0, dy: -Math.abs(Math.sin(Math.PI * 2 * p)) * 6, angle: 0 };
+}
+
+function drawAcrobat(ctx, letter, x, y) {
+  const pose = acrobaticPose(acrobaticsTime);
+  const sprite = NPC_FRAMES[letter][0];
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.fillRect(Math.round(x + pose.dx - 4), Math.round(y + 5), 8, 2);
+  ctx.save();
+  ctx.translate(Math.round(x + pose.dx), Math.round(y + pose.dy));
+  ctx.rotate(pose.angle);
+  drawSprite(ctx, sprite, NPC_PALETTES[letter], -5, -7);
+  ctx.restore();
 }
 
 function drawMerlin(ctx, x, y) {
@@ -553,6 +582,7 @@ export const hubScene = {
     time += dt;
     updateHero(dt);
     updateHearts(dt);
+    if (acrobaticsTime >= 0) acrobaticsTime += dt;
     updateCamera(dt);
   },
 
@@ -572,7 +602,13 @@ export const hubScene = {
         const y = row * TILE + TILE / 2;
         if (tile === 'm') people.push({ y, draw: () => drawMerlin(ctx, x, y - cameraY) });
         if (!NPC_LETTERS.includes(tile)) continue;
-        people.push({ y, draw: () => drawPerson(ctx, NPC_PALETTES[tile], x, y - cameraY, idleFrame, hero.x < x, GIRL_FRAMES) });
+        const acrobat = acrobaticsTime >= 0 && NPCS[tile].hearts;
+        people.push({
+          y,
+          draw: () => (acrobat
+            ? drawAcrobat(ctx, tile, x, y - cameraY)
+            : drawPerson(ctx, NPC_PALETTES[tile], x, y - cameraY, idleFrame, hero.x < x, NPC_FRAMES[tile])),
+        });
       }
     }
     const heroFrame = hero.path.length ? Math.floor(hero.walkTime * 8) % 2 : 0;

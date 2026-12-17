@@ -2,7 +2,8 @@
 // Lancer : glisser le doigt vers le haut. Rattraper : glisser à gauche ou à droite.
 
 import { game } from '../game.js';
-import { drawSprite, PERSON_FRAMES, HERO_PALETTE } from '../pixel.js';
+import { drawSprite } from '../pixel.js';
+import { character, CHARACTER_SIZE } from '../characters.js';
 import * as ui from '../ui.js';
 import { sfx } from '../audio.js';
 import { save, persist, gainBodycount } from '../storage.js';
@@ -15,9 +16,8 @@ const SAM_SPEED = 135;
 const NICO_BASE_SPEED = 58;
 const NICO_REACTION = 0.18;
 const POINT_PAUSE = 1.1;
-const SCALE = 2;
-
-const NICO_PALETTE = { h: '#2b1d14', p: '#2b1d14', s: '#e0a77c', e: '#1b1b2a', t: '#27ae60', l: '#2b2f4a', b: '#f2f2f2' };
+const FLICK_WINDOW = 0.15; // secondes de geste prises en compte pour un lancer
+const FLICK_MIN_SPEED = 160; // vitesse vers le haut (px/s) pour que ce soit un lancer
 
 let phase = 'aim'; // aim → toNico → nicoWindup → toSam → point → …
 let phaseTime = 0;
@@ -25,7 +25,7 @@ let scores = { sam: 0, nico: 0 };
 let sam = { x: 0, y: 0 };
 let nico = { x: 0, y: 0 };
 let disc = null;
-let swipe = null;
+let gesture = [];
 let fingerX = null;
 let nextServer = 'sam';
 let time = 0;
@@ -109,7 +109,7 @@ function nicoThrow() {
 }
 
 function samThrow(dx, swipeDuration) {
-  const targetX = sam.x + dx * 1.1;
+  const targetX = sam.x + dx;
   const duration = Math.min(1.3, Math.max(0.75, 0.6 + swipeDuration));
   launch(sam, targetX, nico.y, duration, -dx * 0.2, 'sam');
   setPhase('toNico');
@@ -172,13 +172,12 @@ function drawField(ctx) {
   ctx.fillRect(fieldLeft() - 1, game.height / 2, fieldRight() - fieldLeft() + 2, 1);
 }
 
-function drawPlayer(ctx, palette, player, moving) {
-  const frame = moving ? Math.floor(time * 10) % 2 : 0;
-  const width = PERSON_FRAMES[0][0].length * SCALE;
-  const height = PERSON_FRAMES[0].length * SCALE;
+function drawPlayer(ctx, name, player, moving) {
+  const sprite = character(name);
+  const bob = moving ? Math.round(Math.abs(Math.sin(time * 14))) : 0;
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
-  ctx.fillRect(Math.round(player.x - 8), Math.round(player.y + 2), 16, 3);
-  drawSprite(ctx, PERSON_FRAMES[frame], palette, player.x - width / 2, player.y - height + 3, { scale: SCALE });
+  ctx.fillRect(Math.round(player.x - 8), Math.round(player.y + 1), 16, 3);
+  drawSprite(ctx, sprite.rows, sprite.palette, Math.round(player.x - CHARACTER_SIZE.width / 2), player.y - CHARACTER_SIZE.height + 3 - bob);
 }
 
 function drawDiscAt(ctx, x, y, height) {
@@ -212,12 +211,12 @@ export const frisbeeScene = {
     sam = { x: game.width / 2, y: game.height - 80 };
     nico = { x: game.width / 2, y: 84 };
     disc = null;
-    swipe = null;
+    gesture = [];
     fingerX = null;
     nextServer = 'sam';
     setPhase('aim');
     ui.showHud({ title: 'Frisbee', info: hudInfo(), onBack: () => game.go('hub', { door: '4' }) });
-    ui.pop('Glisse vers le haut');
+    ui.pop('Coup vers le haut : lancer');
   },
 
   exit() {
@@ -226,24 +225,30 @@ export const frisbeeScene = {
     ui.hideScreen();
   },
 
+  // Le doigt déplace Sam à tout moment. Un coup rapide vers le haut lance le frisbee.
   pointerDown(x, y) {
     fingerX = x;
-    if (phase === 'aim') swipe = { x, y, start: performance.now() };
+    gesture = [{ x, y, t: performance.now() / 1000 }];
   },
 
-  pointerMove(x) {
-    if (fingerX !== null) fingerX = x;
+  pointerMove(x, y) {
+    if (fingerX === null) return;
+    fingerX = x;
+    const t = performance.now() / 1000;
+    gesture.push({ x, y, t });
+    gesture = gesture.filter((point) => t - point.t <= FLICK_WINDOW);
   },
 
   pointerUp(x, y) {
     fingerX = null;
-    if (phase !== 'aim' || !swipe) return;
-    const dy = swipe.y - y;
-    const dx = x - swipe.x;
-    const duration = (performance.now() - swipe.start) / 1000;
-    swipe = null;
-    if (dy < 20) return; // pas un vrai lancer
-    samThrow(dx, duration);
+    if (phase !== 'aim' || !gesture.length) return;
+    const t = performance.now() / 1000;
+    const start = gesture.find((point) => t - point.t <= FLICK_WINDOW) || gesture[gesture.length - 1];
+    gesture = [];
+    const rise = start.y - y;
+    const elapsed = Math.max(0.03, t - start.t);
+    if (rise < 12 || rise / elapsed < FLICK_MIN_SPEED) return; // c'était un déplacement
+    samThrow((x - start.x) * 1.8, elapsed);
   },
 
   update(dt) {
@@ -263,8 +268,8 @@ export const frisbeeScene = {
       nico.x += step;
     }
 
-    // Sam suit le doigt
-    if (phase === 'toSam' && fingerX !== null) {
+    // Sam suit le doigt, quelle que soit la phase
+    if (phase !== 'over' && fingerX !== null) {
       const step = Math.sign(fingerX - sam.x) * Math.min(Math.abs(fingerX - sam.x), SAM_SPEED * dt);
       sam.x = Math.min(fieldRight() - 4, Math.max(fieldLeft() + 4, sam.x + step));
     }
@@ -275,8 +280,8 @@ export const frisbeeScene = {
 
   draw(ctx) {
     drawField(ctx);
-    drawPlayer(ctx, NICO_PALETTE, nico, phase === 'toNico');
-    drawPlayer(ctx, HERO_PALETTE, sam, phase === 'toSam' && fingerX !== null);
+    drawPlayer(ctx, 'nico', nico, phase === 'toNico');
+    drawPlayer(ctx, 'sam', sam, fingerX !== null && Math.abs(fingerX - sam.x) > 1);
 
     if (disc) {
       const position = discPosition();

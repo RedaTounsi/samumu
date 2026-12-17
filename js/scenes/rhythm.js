@@ -3,7 +3,7 @@
 import { game, seededRandom } from '../game.js';
 import { drawSprite, BOUNCER, BOUNCER_PALETTE } from '../pixel.js';
 import * as ui from '../ui.js';
-import { drums, sfx, now, outputLatency } from '../audio.js';
+import { drums, sfx, now, heardTime } from '../audio.js';
 import { save, persist } from '../storage.js';
 
 const LANE_COUNT = 3;
@@ -18,6 +18,13 @@ const SECTIONS = [
   { bpm: 128, beats: 24, extraNoteChance: 0.6 },
 ];
 const BASS_LINE = [110, 110, 130.8, 98];
+// Accord de chaque mesure (la mineur, la mineur, do, sol) : chaque piste joue une note de l'accord.
+const CHORDS = [
+  [440, 523.3, 659.3],
+  [440, 523.3, 659.3],
+  [523.3, 659.3, 784],
+  [392, 493.9, 587.3],
+];
 const PLAYER_LIVES = 10;
 
 let beats = [];
@@ -37,6 +44,7 @@ let shake = 0;
 let lastVisibleBeat = -1;
 let beatPulse = 0;
 let bossFall = 0;
+let clockOffset = null; // écart lissé entre performance.now et la musique entendue
 
 // ---------- Partition ----------
 
@@ -98,9 +106,25 @@ function scheduleBeat(index) {
   if (beat.section === 2) drums.stab(time + half, bassNote * 4);
 }
 
-// Temps de la chanson tel qu'on l'entend (latence de sortie retirée).
-function songTime() {
-  return now() - songStart - outputLatency();
+// Temps de la chanson tel qu'on l'entend, pour un instant performance.now donné.
+// L'écart est lissé pour que les notes défilent sans à-coups.
+function updateClock() {
+  const perf = performance.now();
+  const raw = heardTime(perf) - perf / 1000;
+  if (clockOffset === null || Math.abs(raw - clockOffset) > 0.05) clockOffset = raw;
+  else clockOffset += (raw - clockOffset) * 0.05;
+}
+
+function songTime(perfMs = performance.now()) {
+  if (clockOffset === null) updateClock();
+  return perfMs / 1000 + clockOffset - songStart;
+}
+
+function chordAt(t) {
+  let beatIndex = 0;
+  while (beatIndex + 1 < beats.length && beats[beatIndex + 1].time <= t + 0.1) beatIndex++;
+  const n = Math.max(0, beatIndex - COUNT_IN_BEATS);
+  return CHORDS[Math.floor(n / 4) % CHORDS.length];
 }
 
 // ---------- Jeu ----------
@@ -112,7 +136,6 @@ function judge(note, delta) {
   combo++;
   bossHp -= perfect ? 2 : 1;
   bossFlash = 0.12;
-  sfx.hit(perfect);
   ui.pop(perfect ? 'Parfait' : 'Bien', perfect ? 'perfect' : 'good');
   ui.setHudInfo(`Combo ${combo}`);
   if (bossHp <= 0) finish(true);
@@ -299,6 +322,7 @@ export const rhythmScene = {
     lastVisibleBeat = -1;
     state = 'playing';
     scheduledBeats = 0;
+    clockOffset = null;
     songStart = now() + 0.8;
     ui.showHud({ title: 'Musique', info: 'Combo 0', onBack: backToMap });
     ui.pop('Prêt ?');
@@ -310,17 +334,18 @@ export const rhythmScene = {
     ui.hideScreen();
   },
 
-  pointerDown(x) {
+  pointerDown(x, y, id, eventTime) {
     if (state !== 'playing') return;
     const lane = Math.min(LANE_COUNT - 1, Math.max(0, Math.floor(x / (game.width / LANE_COUNT))));
     lanePress[lane] = 0.12;
-    const t = songTime();
+    const t = songTime(eventTime || performance.now());
     let best = null;
     for (const note of notes) {
       if (note.state !== 'pending' || note.lane !== lane) continue;
       const delta = t - note.time;
       if (Math.abs(delta) <= GOOD_WINDOW && (!best || Math.abs(delta) < Math.abs(best.delta))) best = { note, delta };
     }
+    drums.lead(chordAt(t)[lane], Boolean(best));
     if (best) judge(best.note, best.delta);
   },
 
@@ -337,6 +362,7 @@ export const rhythmScene = {
       scheduledBeats++;
     }
 
+    updateClock();
     const t = songTime();
     while (lastVisibleBeat + 1 < beats.length && beats[lastVisibleBeat + 1].time <= t) {
       lastVisibleBeat++;

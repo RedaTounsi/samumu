@@ -29,7 +29,7 @@ export const INTRO = [
 
 // ---------- Les filles sur la carte ----------
 // a, b, c : technique (leur place sur la carte).
-// hearts: true = cœurs autour d'elle et pendant son dialogue.
+// hearts: true = cœurs autour d'elle et pendant son dialogue (et elle fait des roues).
 // linesAfterStain : ce que Loline dit une fois la tâche de la chapelle trouvée.
 
 export const NPCS = {
@@ -47,13 +47,15 @@ export const NPCS = {
   b: {
     name: `Lila`,
     lines: [
-      `Salut mon beau-frère !`,
+      `Salut beau-frère !`,
+      `N'oublie pas d'aller voir le vieil homme en haut à gauche. Il a l'air bizarre.`,
     ],
   },
   c: {
     name: `Auriane`,
     lines: [
-      `Récolte les 6 bodycounts pour avoir ton cadeau.`,
+      `Salut beau-frère !`,
+      `Pour avoir ton cadeau, termine les 6 bodycounts.`,
     ],
   },
 };
@@ -101,45 +103,70 @@ export const CHAPEL = {
 };
 
 // ---------- Les portes ----------
-// key, scene : technique. counts: false = ne donne pas de bodycount.
+// Chaque maison est celle d'un pote, qui présente l'épreuve dans un écran d'intro.
+// key, scene, host : technique. counts: false = ne donne pas de bodycount.
 
 export const DOORS = {
   1: {
     key: 'club',
     scene: 'rhythm',
     name: `Maison de la musique`,
-    text: `Le Videur bloque l'entrée. Pour passer, il faut tenir le rythme jusqu'au bout.`,
+    host: 'reda',
+    hostName: `Reda`,
+    intro: [
+      `Yo ${HERO_NAME} ! Bienvenue au studio.`,
+      `Mon videur ne laisse passer personne. Fais-le craquer : tape les notes pile sur le beat.`,
+    ],
   },
   2: {
     key: 'kart',
     scene: 'kart',
     name: `Maison du kart`,
-    text: `Trois tours, un chrono. Doigt à gauche ou à droite de l'écran pour tourner.`,
+    host: 'abel',
+    hostName: `Abel`,
+    intro: [
+      `Salut ${HERO_NAME}. Trois tours de circuit, je te chronomètre.`,
+      `Doigt à gauche ou à droite de l'écran pour tourner. Les flèches jaunes, c'est du turbo.`,
+    ],
   },
   3: {
     key: 'gym',
     scene: 'bench',
     name: `Maison du sport`,
-    text: `Le banc est libre. Appuie quand le curseur passe dans la zone verte. Objectif : 140 kg.`,
+    host: 'jerem',
+    hostName: `Jérém`,
+    intro: [
+      `Ah ${HERO_NAME}, pile à l'heure pour la séance.`,
+      `Développé couché. Appuie quand le curseur passe dans le vert. Objectif : 140 kg.`,
+    ],
   },
   4: {
     key: 'frisbee',
     scene: 'frisbee',
     name: `Maison du frisbee`,
-    text: `Nico te défie en duel de frisbee. Le premier à 5 points gagne.`,
+    host: 'nico',
+    hostName: `Nico`,
+    intro: [
+      `${HERO_NAME}, je te défie en duel de frisbee. Le premier à 5 points gagne.`,
+      `Glisse à gauche ou à droite pour bouger, et d'un coup vers le haut pour lancer.`,
+    ],
   },
   5: {
     key: 'bar',
     scene: 'bar',
     name: `Le bar de Noé`,
-    text: `Bois un max en 30 secondes. Mais si Noé te voit boire quand il se retourne, t'es grillé.`,
+    host: 'noe',
+    hostName: `Noé`,
+    intro: [
+      `Bienvenue au bar, ${HERO_NAME}.`,
+      `Bois tant que je te tourne le dos. Si je te vois boire, t'es dehors. Il faut 5 verres en 30 secondes.`,
+    ],
   },
   6: {
     key: 'home',
     scene: 'house',
     counts: false,
     name: `Chez ${HERO_NAME}`,
-    text: `Ta maison. Ta mère est là.`,
   },
 };
 

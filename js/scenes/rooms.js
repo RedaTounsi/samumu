@@ -1,20 +1,23 @@
 // Chez Sam : le salon avec sa mère, et la chapelle derrière la porte.
 
 import { game } from '../game.js';
-import { drawSprite, PERSON_FRAMES, GIRL_FRAMES, HERO_PALETTE } from '../pixel.js';
+import { drawSprite } from '../pixel.js';
+import { character, CHARACTER_SIZE } from '../characters.js';
 import * as ui from '../ui.js';
 import { sfx } from '../audio.js';
 import { save, persist } from '../storage.js';
 import { MOTHER, CHAPEL, DOORS } from '../content.js';
 
-const MOTHER_PALETTE = { h: '#1b1210', s: '#6b4430', e: '#f3efe6', t: '#c0392b', l: '#c0392b', b: '#2a1a14' };
-const MOTHER_SCALE = 4;
-const HERO_SCALE = 3;
+const SCALE = 3;
+const PERSON_WIDTH = CHARACTER_SIZE.width * SCALE;
+const PERSON_HEIGHT = CHARACTER_SIZE.height * SCALE;
+const WALK_SPEED = 75;
 
 let time = 0;
 let motherLineIndex = 0;
 let motherBounce = 0;
 let stainSparkle = 0;
+const hero = { x: 0, y: 0, targetX: 0, targetY: 0, flip: false, onArrive: null };
 
 function isInside(x, y, rect, margin = 0) {
   return x >= rect.x - margin && x <= rect.x + rect.w + margin && y >= rect.y - margin && y <= rect.y + rect.h + margin;
@@ -30,11 +33,44 @@ function drawHintArrow(ctx, centerX, bottomY) {
   ctx.fillRect(centerX, y + 6, 1, 1);
 }
 
-function drawHero(ctx, x, feetY, flip) {
-  const height = PERSON_FRAMES[0].length * HERO_SCALE;
+// x : milieu du perso, feetY : bas des pieds.
+function drawPerson(ctx, name, x, feetY, { flip = false, bob = 0 } = {}) {
+  const sprite = character(name);
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
-  ctx.fillRect(x + 3, feetY - 2, 24, 4);
-  drawSprite(ctx, PERSON_FRAMES[0], HERO_PALETTE, x, feetY - height, { scale: HERO_SCALE, flip });
+  ctx.fillRect(Math.round(x - PERSON_WIDTH / 2 + 6), Math.round(feetY - 2), PERSON_WIDTH - 12, 4);
+  drawSprite(ctx, sprite.rows, sprite.palette, Math.round(x - PERSON_WIDTH / 2), Math.round(feetY - PERSON_HEIGHT - bob), { scale: SCALE, flip });
+}
+
+// ---------- Sam qui marche dans la pièce ----------
+
+function walkTo(x, y, onArrive = null) {
+  hero.targetX = x;
+  hero.targetY = y;
+  hero.onArrive = onArrive;
+}
+
+function updateWalk(dt) {
+  const dx = hero.targetX - hero.x;
+  const dy = hero.targetY - hero.y;
+  const distance = Math.hypot(dx, dy);
+  if (distance < 1) {
+    if (hero.onArrive) {
+      const action = hero.onArrive;
+      hero.onArrive = null;
+      action();
+    }
+    return false;
+  }
+  const step = Math.min(distance, WALK_SPEED * dt);
+  hero.x += (dx / distance) * step;
+  hero.y += (dy / distance) * step;
+  if (Math.abs(dx) > 1) hero.flip = dx < 0;
+  return true;
+}
+
+function heroBob() {
+  const walking = Math.hypot(hero.targetX - hero.x, hero.targetY - hero.y) >= 1;
+  return walking ? Math.round(Math.abs(Math.sin(time * 12)) * 2) : 0;
 }
 
 // =====================================================================
@@ -43,13 +79,15 @@ function drawHero(ctx, x, feetY, flip) {
 
 function houseLayout() {
   const wallBottom = Math.round(game.height * 0.56);
-  const motherHeight = GIRL_FRAMES[0].length * MOTHER_SCALE;
-  const motherFeet = wallBottom + 56;
+  const motherFeet = wallBottom + 52;
+  const motherX = 46;
   return {
     wallBottom,
     door: { x: 120, y: wallBottom - 72, w: 38, h: 72 },
-    mother: { x: 30, y: motherFeet - motherHeight, w: 40, h: motherHeight },
+    mother: { x: motherX - PERSON_WIDTH / 2, y: motherFeet - PERSON_HEIGHT, w: PERSON_WIDTH, h: PERSON_HEIGHT },
+    motherX,
     motherFeet,
+    floor: { top: wallBottom + 12, bottom: game.height - 10 },
   };
 }
 
@@ -133,16 +171,10 @@ function drawChapelDoor(ctx, l) {
 
 function drawMother(ctx, l) {
   const jump = motherBounce > 0 ? Math.round(Math.sin((motherBounce / 0.3) * Math.PI) * 5) : 0;
-  const frame = Math.floor(time * 1.5) % 2;
-  ctx.fillStyle = 'rgba(0,0,0,0.25)';
-  ctx.fillRect(l.mother.x + 4, l.motherFeet - 2, 32, 4);
-  drawSprite(ctx, GIRL_FRAMES[frame], MOTHER_PALETTE, l.mother.x, l.mother.y - jump, { scale: MOTHER_SCALE });
-  // Chignon
-  ctx.fillStyle = MOTHER_PALETTE.h;
-  ctx.fillRect(l.mother.x + 14, l.mother.y - 6 - jump, 12, 6);
+  drawPerson(ctx, 'mother', l.motherX, l.motherFeet, { bob: jump, flip: hero.x < l.motherX });
   // Bulle « … » pour donner envie de lui parler
-  const bubbleX = l.mother.x + 30;
-  const bubbleY = l.mother.y - 18 + Math.round(Math.sin(time * 3) * 2);
+  const bubbleX = l.motherX + 18;
+  const bubbleY = l.mother.y - 14 + Math.round(Math.sin(time * 3) * 2);
   ctx.fillStyle = '#f3efe6';
   ctx.fillRect(bubbleX, bubbleY, 20, 11);
   ctx.fillRect(bubbleX + 2, bubbleY + 11, 3, 3);
@@ -162,8 +194,14 @@ async function talkToMother() {
 }
 
 export const houseScene = {
-  enter() {
+  enter(params = {}) {
     time = 0;
+    const l = houseLayout();
+    // En revenant de la chapelle, on ressort devant sa porte.
+    const fromChapel = params.from === 'chapel';
+    hero.x = fromChapel ? l.door.x + l.door.w / 2 : 110;
+    hero.y = fromChapel ? l.floor.top + 4 : game.height - 30;
+    walkTo(hero.x, fromChapel ? l.floor.top + 24 : hero.y);
     ui.showHud({ title: DOORS[6].name, info: '', onBack: () => game.go('hub', { door: '6' }) });
   },
 
@@ -174,24 +212,37 @@ export const houseScene = {
   pointerDown(x, y) {
     if (ui.isBusy()) return;
     const l = houseLayout();
-    if (isInside(x, y, l.mother, 6)) talkToMother();
-    else if (isInside(x, y, l.door, 6)) {
-      sfx.select();
-      game.go('chapel');
+    if (isInside(x, y, l.mother, 6)) {
+      walkTo(l.motherX + 30, l.motherFeet + 6, talkToMother);
+    } else if (isInside(x, y, l.door, 6)) {
+      walkTo(l.door.x + l.door.w / 2, l.floor.top + 2, () => {
+        sfx.select();
+        game.go('chapel');
+      });
+    } else {
+      sfx.tap();
+      const clampedX = Math.min(game.width - 16, Math.max(16, x));
+      const clampedY = Math.min(l.floor.bottom, Math.max(l.floor.top, y));
+      walkTo(clampedX, clampedY);
     }
   },
 
   update(dt) {
     time += dt;
     motherBounce = Math.max(0, motherBounce - dt);
+    if (!ui.isBusy()) updateWalk(dt);
   },
 
   draw(ctx) {
     const l = houseLayout();
     drawHouseRoom(ctx, l);
     drawChapelDoor(ctx, l);
-    drawMother(ctx, l);
-    drawHero(ctx, 80, game.height - 40, true);
+    // Le plus proche de l'écran est dessiné en dernier
+    const people = [
+      { y: l.motherFeet, draw: () => drawMother(ctx, l) },
+      { y: hero.y, draw: () => drawPerson(ctx, 'sam', hero.x, hero.y, { flip: hero.flip, bob: heroBob() }) },
+    ];
+    people.sort((a, b) => a.y - b.y).forEach((person) => person.draw());
   },
 };
 
@@ -343,7 +394,7 @@ async function inspectStain() {
 export const chapelScene = {
   enter() {
     time = 0;
-    ui.showHud({ title: CHAPEL.door, info: '', onBack: () => game.go('house') });
+    ui.showHud({ title: CHAPEL.door, info: '', onBack: () => game.go('house', { from: 'chapel' }) });
   },
 
   exit() {
@@ -364,6 +415,6 @@ export const chapelScene = {
     const l = chapelLayout();
     drawChapelRoom(ctx, l);
     drawStain(ctx, l);
-    drawHero(ctx, 26, game.height - 34, false);
+    drawPerson(ctx, 'sam', 36, game.height - 24);
   },
 };
