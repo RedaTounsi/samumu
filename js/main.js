@@ -77,12 +77,33 @@ function frame(timestamp) {
 
 // ---------- Écran titre ----------
 
+// Raccourci secret pour tester la fin : toucher 5 fois le titre « Samumu ».
+// À RETIRER avant d'offrir le jeu (mettre SECRET_TAPS à 0).
+const SECRET_TAPS = 5;
+
+function watchSecretTaps() {
+  const titleEl = document.querySelector('.screen-title');
+  let taps = 0;
+  let lastTap = 0;
+  titleEl.onpointerdown = () => {
+    const now = performance.now();
+    taps = now - lastTap < 600 ? taps + 1 : 1;
+    lastTap = now;
+    if (SECRET_TAPS && taps >= SECRET_TAPS) {
+      titleEl.onpointerdown = null;
+      ui.closeScreen('secret');
+    }
+  };
+  return () => { titleEl.onpointerdown = null; };
+}
+
 async function start() {
   game.go('hub', { preview: true });
 
   // Jeu fini : on propose de continuer ou de repartir à zéro.
   while (true) {
     const finished = allDone();
+    const stopWatching = watchSecretTaps();
     const choice = await ui.showScreen({
       title: HERO_NAME,
       body: finished
@@ -93,7 +114,12 @@ async function start() {
         : [{ label: 'Jouer', value: 'play', primary: true }],
       className: 'title-screen',
     });
+    stopWatching();
     unlockAudio();
+    if (choice === 'secret') {
+      game.go('ending');
+      return;
+    }
     if (choice !== 'new') break;
     if (await ui.confirmNewGame()) {
       resetProgress();

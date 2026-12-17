@@ -104,22 +104,30 @@ export function dialogue(lines, choices = []) {
 // ---------- Écran plein (titre, résultats, fin) ----------
 // body est du HTML déjà échappé par l'appelant.
 
+let closeCurrentScreen = null;
+
 export function showScreen({ title, body = '', buttons = [], className = '' }) {
   return new Promise((resolve) => {
     const root = $('#screen');
+    closeCurrentScreen = (value) => {
+      root.hidden = true;
+      resolve(value);
+    };
     root.className = className;
     root.querySelector('.screen-title').textContent = title;
     root.querySelector('.screen-body').innerHTML = body;
     const buttonsEl = root.querySelector('.screen-buttons');
     buttonsEl.innerHTML = '';
     buttons.forEach((button) => {
-      buttonsEl.append(makeButton(button, () => {
-        root.hidden = true;
-        resolve(button.value);
-      }));
+      buttonsEl.append(makeButton(button, () => closeCurrentScreen(button.value)));
     });
     root.hidden = false;
   });
+}
+
+// Ferme l'écran affiché comme si on avait choisi « value ».
+export function closeScreen(value) {
+  if (closeCurrentScreen) closeCurrentScreen(value);
 }
 
 export async function confirmNewGame() {
