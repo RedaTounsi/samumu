@@ -38,7 +38,16 @@ game.scenes = {
 
 // ---------- Taille : largeur logique fixe, hauteur selon l'écran ----------
 
+// iPhone, appli lancée depuis l'écran d'accueil : 100dvh oublie la hauteur
+// de la barre d'état, d'où une bande noire en bas. On prend l'écran entier.
+function fixIphoneHeight() {
+  const isIphoneApp = navigator.standalone === true;
+  const isPortrait = window.innerHeight > window.innerWidth;
+  app.style.height = isIphoneApp && isPortrait ? `${screen.height}px` : '';
+}
+
 function resize() {
+  fixIphoneHeight();
   const rect = app.getBoundingClientRect();
   game.width = VIEW_WIDTH;
   game.height = Math.round((VIEW_WIDTH * rect.height) / rect.width);
