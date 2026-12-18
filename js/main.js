@@ -38,16 +38,7 @@ game.scenes = {
 
 // ---------- Taille : largeur logique fixe, hauteur selon l'écran ----------
 
-// iPhone, appli lancée depuis l'écran d'accueil : 100dvh oublie la hauteur
-// de la barre d'état, d'où une bande noire en bas. On prend l'écran entier.
-function fixIphoneHeight() {
-  const isIphoneApp = navigator.standalone === true;
-  const isPortrait = window.innerHeight > window.innerWidth;
-  app.style.height = isIphoneApp && isPortrait ? `${screen.height}px` : '';
-}
-
 function resize() {
-  fixIphoneHeight();
   const rect = app.getBoundingClientRect();
   game.width = VIEW_WIDTH;
   game.height = Math.round((VIEW_WIDTH * rect.height) / rect.width);
@@ -55,7 +46,25 @@ function resize() {
   canvas.height = game.height;
   ctx.imageSmoothingEnabled = false;
 }
-window.addEventListener('resize', resize);
+
+// iPhone, appli de l'écran d'accueil : après la fermeture du clavier (prénom
+// pour Merlin), iOS garde un écran raccourci, d'où une bande noire en bas.
+// Masquer puis réafficher le jeu force iOS à remesurer la hauteur.
+let tallestHeight = window.innerHeight;
+
+function healIphoneHeight() {
+  if (tallestHeight - window.innerHeight <= 4) return;
+  app.style.display = 'none';
+  void app.offsetHeight;
+  app.style.display = '';
+  resize();
+}
+
+window.addEventListener('resize', () => {
+  tallestHeight = Math.max(tallestHeight, window.innerHeight);
+  resize();
+});
+document.addEventListener('focusout', () => setTimeout(healIphoneHeight, 150));
 resize();
 
 // ---------- Entrées ----------
