@@ -4,7 +4,7 @@
 import * as ui from './ui.js';
 import { sfx } from './audio.js';
 import { save, persist, bodycount, allDone } from './storage.js';
-import { NPCS, LILA, AURIANE } from './content.js';
+import { NPCS, LILA, AURIANE, MONEY_LABEL } from './content.js';
 import { unlockTrophy } from './trophies.js';
 import { showHaremPhoto } from './photo.js';
 
@@ -78,9 +78,11 @@ async function offerPhoto(auriane) {
     await say(auriane, [AURIANE.waitLater]);
     return;
   }
+  const moneyBefore = save.money;
   save.money -= 100;
   save.photoTaken = true;
   persist();
+  await ui.spendMoney(moneyBefore, save.money, MONEY_LABEL); // ka-ching
   await say(auriane, [AURIANE.shoot]);
   sfx.clank(); // le déclic
   unlockTrophy('harem');

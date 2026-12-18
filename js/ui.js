@@ -396,6 +396,34 @@ export async function celebrateMoney(from, to, format) {
   overlay.remove();
 }
 
+// Dépense : la caisse encaisse, « -100 € » s'échappe du porte-monnaie et le compteur redescend.
+export async function spendMoney(from, to, format) {
+  const wallet = $('#hud-money');
+  playSound('cashRegister', sfx.cashRegister);
+  if (wallet.hidden) return;
+  const spent = document.createElement('div');
+  spent.className = 'money-spent-text';
+  spent.textContent = `-${format(from - to)}`;
+  const box = wallet.getBoundingClientRect();
+  spent.style.left = `${box.left + box.width / 2}px`;
+  spent.style.top = `${box.bottom}px`;
+  $('#app').append(spent);
+  wallet.classList.add('spending');
+  const steps = 14;
+  for (let step = 1; step <= steps; step++) {
+    const progress = step / steps;
+    const value = Math.round(from + (to - from) * progress);
+    wallet.textContent = `💶 ${format(value)}`;
+    sfx.coinTick(1 - progress);
+    await wait(45);
+  }
+  wallet.classList.remove('spending');
+  shownMoney = to;
+  await wait(350);
+  if (to <= 0) wallet.hidden = true;
+  setTimeout(() => spent.remove(), 900);
+}
+
 export function setHudInfo(text) {
   $('#hud-info').textContent = text;
 }

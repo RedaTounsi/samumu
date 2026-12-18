@@ -1,7 +1,7 @@
 // Met le jeu en cache pour qu'il marche hors ligne.
 // Monter CACHE_VERSION à chaque mise en ligne pour que les téléphones récupèrent la nouvelle version.
 
-const CACHE_VERSION = 'samumu-v33';
+const CACHE_VERSION = 'samumu-v35';
 // Les fichiers audio ont leur propre cache, gardé d'une version à l'autre (lourds, ils ne changent pas).
 // Si tu remplaces un fichier audio en gardant son nom, monte AUDIO_CACHE.
 const AUDIO_CACHE = 'samumu-audio-v1';

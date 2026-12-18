@@ -751,4 +751,26 @@ html, body {
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45), 0 0 22px rgba(95, 211, 141, 0.95);
   transition: transform 150ms ease-out;
 }
-
+#hud-money.spending {
+  transform: scale(1.12);
+  color: #ffd6d6;
+  border-color: #ff6b6b;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45), 0 0 18px rgba(255, 90, 90, 0.8);
+}
+.money-spent-text {
+  position: absolute;
+  z-index: 30;
+  transform: translateX(-50%);
+  pointer-events: none;
+  font-size: 26px;
+  font-weight: 900;
+  color: #ff6b6b;
+  -webkit-text-stroke: 2px #5a0f0f;
+  text-shadow: 0 3px 0 #3a0808;
+  animation: money-spent 1.2s ease-out both;
+}
+@keyframes money-spent {
+  0% { opacity: 0; transform: translate(-50%, -6px) scale(0.6); }
+  20% { opacity: 1; transform: translate(-50%, 6px) scale(1.1); }
+  100% { opacity: 0; transform: translate(-50%, 46px) scale(1); }
+}
