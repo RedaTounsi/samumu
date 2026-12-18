@@ -1,7 +1,10 @@
 // Met le jeu en cache pour qu'il marche hors ligne.
 // Monter CACHE_VERSION à chaque mise en ligne pour que les téléphones récupèrent la nouvelle version.
 
-const CACHE_VERSION = 'samumu-v29';
+const CACHE_VERSION = 'samumu-v30';
+// Les fichiers audio ont leur propre cache, gardé d'une version à l'autre (lourds, ils ne changent pas).
+// Si tu remplaces un fichier audio en gardant son nom, monte AUDIO_CACHE.
+const AUDIO_CACHE = 'samumu-audio-v1';
 const FILES = [
   './',
   'index.html',
@@ -40,7 +43,7 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE_VERSION).map((key) => caches.delete(key)))),
+    caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE_VERSION && key !== AUDIO_CACHE).map((key) => caches.delete(key)))),
   );
   self.clients.claim();
 });
@@ -48,8 +51,23 @@ self.addEventListener('activate', (event) => {
 // Réseau d'abord (pour voir les mises à jour), cache si hors ligne.
 // « no-cache » : on redemande toujours au serveur, sinon le navigateur ressert ses copies
 // pendant 10 minutes après une mise en ligne.
+// Audio : cache d'abord (téléchargé une seule fois, puis instantané).
+function audioFromCache(request) {
+  return caches.open(AUDIO_CACHE).then((cache) => cache.match(request, { ignoreSearch: true }).then((cached) => {
+    if (cached) return cached;
+    return fetch(request).then((response) => {
+      if (response.ok && response.status === 200) cache.put(request, response.clone());
+      return response;
+    });
+  }));
+}
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET' || !event.request.url.startsWith(self.location.origin)) return;
+  if (new URL(event.request.url).pathname.includes('/audio/')) {
+    event.respondWith(audioFromCache(event.request));
+    return;
+  }
   event.respondWith(
     fetch(new Request(event.request.url, { cache: 'no-cache' }))
       .then((response) => {

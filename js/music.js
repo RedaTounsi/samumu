@@ -294,7 +294,9 @@ const TRACKS = {
 
 // ---------- Lecteur ----------
 
-let current = null;
+let current = null; // la musique en cours (ou qui charge)
+let outgoing = null; // l'ancienne, qui continue tant que la nouvelle n'est pas prête
+let prepared = null; // url d'une musique décodée à l'avance
 let muted = false;
 
 function createBus(volume, echo, fadeIn = 1) {
@@ -316,6 +318,20 @@ function createBus(volume, echo, fadeIn = 1) {
   return bus;
 }
 
+// Coupe une musique en fondu et libère son fichier s'il ne sert plus.
+function release(playing, fadeOut = 0.12) {
+  if (!playing) return;
+  clearInterval(playing.timer);
+  if (playing.source) playing.source.stop(now() + fadeOut * 6);
+  if (playing.bus) {
+    playing.bus.gain.cancelScheduledValues(now());
+    playing.bus.gain.setTargetAtTime(0.0001, now(), fadeOut);
+    setTimeout(() => playing.bus.disconnect(), fadeOut * 6000 + 200);
+  }
+  const stillUsed = [current, outgoing].some((other) => other && other !== playing && other.url === playing.url);
+  if (playing.url && !stillUsed && playing.url !== prepared) forgetAudioFile(playing.url);
+}
+
 function playComposed(name, fadeIn) {
   const track = TRACKS[name];
   if (!track) return;
@@ -334,21 +350,26 @@ function playComposed(name, fadeIn) {
   current = { name, bus, timer, volume: track.volume };
 }
 
-// Fichier en boucle ; s'il est illisible, on repasse sur le morceau composé.
+// Fichier en boucle. L'ancienne musique continue pendant le chargement,
+// puis les deux se croisent en fondu. Fichier illisible : morceau composé.
 function playFile(name, file, fadeIn) {
   const volume = 0.6 * file.volume;
-  const bus = createBus(volume, false, fadeIn);
-  const playing = { name, bus, timer: null, volume, source: null, url: file.url };
+  const playing = { name, bus: null, timer: null, volume, source: null, url: file.url };
   current = playing;
+  if (prepared === file.url) prepared = null;
   loadAudioFile(file.url).then((buffer) => {
     if (current !== playing) return;
+    const previous = outgoing;
+    outgoing = null;
     if (!buffer) {
-      bus.disconnect();
+      release(previous);
       current = null;
       playComposed(name, fadeIn);
       return;
     }
-    playing.source = startBuffer(buffer, { output: bus, loop: true }).source;
+    playing.bus = createBus(volume, false, fadeIn);
+    playing.source = startBuffer(buffer, { output: playing.bus, loop: true }).source;
+    release(previous, 0.25);
   });
 }
 
@@ -366,31 +387,56 @@ export const music = {
       current.name = name;
       return;
     }
-    this.stop();
     if (!getAudio()) return;
-    if (file) playFile(name, file, fadeIn);
-    else playComposed(name, fadeIn);
+    if (file) {
+      // L'ancienne musique reste en fond jusqu'à ce que la nouvelle soit prête
+      if (current && current.bus) {
+        release(outgoing);
+        outgoing = current;
+      } else {
+        release(current);
+      }
+      playFile(name, file, fadeIn);
+    } else {
+      this.stop();
+      playComposed(name, fadeIn);
+    }
+  },
+
+  // Décode à l'avance la musique qui va sûrement suivre (une seule à la fois)
+  prepare(name) {
+    const file = audioEntry('musiques', MUSIC_FILES[name]);
+    if (!file || !getAudio() || file.url === prepared) return;
+    const inUse = (url) => [current, outgoing].some((playing) => playing && playing.url === url);
+    if (prepared && !inUse(prepared)) forgetAudioFile(prepared);
+    prepared = inUse(file.url) ? null : file.url;
+    loadAudioFile(file.url);
   },
 
   stop() {
-    if (!current) return;
-    clearInterval(current.timer);
-    const { bus, source, url } = current;
-    if (source) source.stop(now() + 1.5);
-    if (url) forgetAudioFile(url);
-    bus.gain.cancelScheduledValues(now());
-    bus.gain.setTargetAtTime(0.0001, now(), 0.12);
-    setTimeout(() => bus.disconnect(), 1500);
+    const playing = current;
+    const previous = outgoing;
     current = null;
+    outgoing = null;
+    release(previous);
+    release(playing);
   },
 
   setMuted(value) {
     muted = value;
-    if (!current) return;
-    current.bus.gain.cancelScheduledValues(now());
-    current.bus.gain.setTargetAtTime(muted ? 0.0001 : current.volume, now(), 0.1);
+    for (const playing of [current, outgoing]) {
+      if (!playing || !playing.bus) continue;
+      playing.bus.gain.cancelScheduledValues(now());
+      playing.bus.gain.setTargetAtTime(muted ? 0.0001 : playing.volume, now(), 0.1);
+    }
   },
 };
+
+// Musique de l'écran de présentation d'une maison : son fichier s'il y en a un, sinon celle de l'épreuve.
+export function introTrackFor(door) {
+  const introTrack = `intro${door.key[0].toUpperCase()}${door.key.slice(1)}`;
+  return audioEntry('musiques', MUSIC_FILES[introTrack]) ? introTrack : SCENE_TRACKS[door.scene];
+}
 
 // Morceau de chaque scène (la maison de la musique a déjà sa propre musique)
 export const SCENE_TRACKS = {

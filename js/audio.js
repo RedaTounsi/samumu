@@ -1,6 +1,6 @@
 // Les sons sont générés ici (Web Audio). Un fichier posé dans audio/ (voir audio-files.js) les remplace.
 
-import { SOUND_FILES } from './audio-files.js';
+import { MUSIC_FILES, SOUND_FILES } from './audio-files.js';
 
 let audioCtx = null;
 let master = null;
@@ -246,13 +246,26 @@ export function loadAudioFile(url) {
   return state.promise;
 }
 
-// Seuls les sons courts sont préchargés. Les musiques, lourdes une fois décodées
-// (environ 40 Mo par minute), se chargent quand on en a besoin.
+// Les sons courts sont préchargés. Les musiques, lourdes une fois décodées
+// (environ 40 Mo par minute), sont seulement téléchargées en fond, une par une :
+// le service worker les garde, elles n'auront plus qu'à être décodées.
 function preloadAudioFiles() {
   Object.values(SOUND_FILES).forEach((entry) => {
     const audio = audioEntry('sons', entry);
     if (audio) loadAudioFile(audio.url);
   });
+  setTimeout(downloadMusicInBackground, 3000);
+}
+
+async function downloadMusicInBackground() {
+  const urls = new Set(Object.values(MUSIC_FILES).map((entry) => audioEntry('musiques', entry)).filter(Boolean).map((audio) => audio.url));
+  for (const url of urls) {
+    try {
+      await (await fetch(url)).arrayBuffer();
+    } catch {
+      // Hors ligne : on réessaiera à la lecture.
+    }
+  }
 }
 
 // Libère un fichier décodé (une musique qu'on vient de quitter)

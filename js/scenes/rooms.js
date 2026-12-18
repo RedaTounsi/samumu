@@ -8,6 +8,7 @@ import { sfx, playSound } from '../audio.js';
 import { save, persist } from '../storage.js';
 import { MOTHER, CHAPEL, DOORS } from '../content.js';
 import { announcePendingTrophies } from '../trophies.js';
+import { music } from '../music.js';
 
 const SCALE = 3;
 const PERSON_WIDTH = CHARACTER_SIZE.width * SCALE;
@@ -420,6 +421,7 @@ async function talkToMother() {
 export const houseScene = {
   enter(params = {}) {
     time = 0;
+    music.prepare('chapel'); // la porte de la chapelle est juste là
     const l = houseLayout();
     // En revenant de la chapelle, on ressort devant sa porte.
     const fromChapel = params.from === 'chapel';

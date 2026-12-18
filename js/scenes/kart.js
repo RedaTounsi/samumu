@@ -382,6 +382,7 @@ export const kartScene = {
     if (startFromFile) {
       // La musique de course attend le départ, pour ne pas couvrir le son
       music.stop();
+      music.prepare('kart'); // prête pour le « Partez ! »
       startSoundPlaying = playSound('kartStart');
     }
     raceTime = 0;

@@ -7,6 +7,7 @@ import { sfx, playSound } from '../audio.js';
 import { save, persist, allDone, bodycount, gainBodycount, BODYCOUNT_KEYS } from '../storage.js';
 import { INTRO, NPCS, DOORS, GATE_CLOSED, MERLIN, COUNTER_NAME } from '../content.js';
 import { announcePendingTrophies, showTrophyBadges } from '../trophies.js';
+import { music, introTrackFor, SCENE_TRACKS } from '../music.js';
 
 const TILE = 14;
 
@@ -739,6 +740,11 @@ function onTap(x, y) {
   sfx.tap();
   hero.path = moving ? [hero.path[0], ...path] : path;
   hero.action = target.action;
+  // Sam part vers une porte : on décode déjà la musique de l'autre côté
+  if (hero.action && hero.action.type === 'door') {
+    const door = DOORS[hero.action.number];
+    music.prepare(door.scene === 'house' ? SCENE_TRACKS.house : introTrackFor(door));
+  }
   const [goalCol, goalRow] = path.length ? path[path.length - 1] : [fromCol, fromRow];
   marker = { col: goalCol, row: goalRow, age: 0 };
   if (!hero.path.length && hero.action) runAction();

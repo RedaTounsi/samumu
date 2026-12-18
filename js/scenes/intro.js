@@ -5,8 +5,7 @@ import { drawSprite, girlFrames } from '../pixel.js';
 import { character, CHARACTER_SIZE } from '../characters.js';
 import * as ui from '../ui.js';
 import { sfx } from '../audio.js';
-import { MUSIC_FILES } from '../audio-files.js';
-import { music, SCENE_TRACKS } from '../music.js';
+import { music, SCENE_TRACKS, introTrackFor } from '../music.js';
 import { save } from '../storage.js';
 import { DOORS, COUNTER_NAME } from '../content.js';
 
@@ -105,10 +104,10 @@ export const introScene = {
     door = DOORS[doorNumber];
     time = 0;
     // Musique propre à l'écran si un fichier est configuré, sinon celle de l'épreuve
-    const introTrack = `intro${door.key[0].toUpperCase()}${door.key.slice(1)}`;
-    const introFile = MUSIC_FILES[introTrack];
-    if (introFile && (typeof introFile === 'string' || introFile.file)) music.play(introTrack);
-    else if (SCENE_TRACKS[door.scene]) music.play(SCENE_TRACKS[door.scene]);
+    const introTrack = introTrackFor(door);
+    if (introTrack) music.play(introTrack);
+    // La musique de l'épreuve se décode pendant qu'Abel, Noé… parlent
+    if (SCENE_TRACKS[door.scene]) music.prepare(SCENE_TRACKS[door.scene]);
     ui.hideHud();
     sfx.select();
     setTimeout(() => {
