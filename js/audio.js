@@ -1,4 +1,6 @@
-// Tous les sons sont générés ici (Web Audio), aucun fichier audio.
+// Les sons sont générés ici (Web Audio). Un fichier posé dans audio/ (voir audio-files.js) les remplace.
+
+import { MUSIC_FILES, SOUND_FILES } from './audio-files.js';
 
 let audioCtx = null;
 let master = null;
@@ -12,6 +14,7 @@ export function unlockAudio() {
     master.gain.value = 0.7;
     master.connect(audioCtx.destination);
     noiseBuffer = createNoiseBuffer();
+    preloadAudioFiles();
   }
   if (audioCtx.state === 'suspended') audioCtx.resume();
   return audioCtx;
@@ -207,6 +210,81 @@ export const sfx = {
     [262, 330, 392, 523, 659, 784, 1046].forEach((freq, i) => tone({ freq, type: 'triangle', time: t + i * 0.07, volume: 0.12, release: 0.3 }));
   },
 };
+
+// ---------- Fichiers audio ----------
+
+const loadedFiles = new Map(); // url -> { buffer, failed, promise }
+
+// Accepte 'nom.mp3' ou { file: 'nom.mp3', volume: 0.5 }. Renvoie null si rien n'est configuré.
+export function audioEntry(folder, entry) {
+  if (!entry) return null;
+  const file = typeof entry === 'string' ? entry : entry.file;
+  if (!file) return null;
+  return { url: `audio/${folder}/${file}`, volume: typeof entry === 'object' && entry.volume !== undefined ? entry.volume : 1 };
+}
+
+export function loadAudioFile(url) {
+  if (loadedFiles.has(url)) return loadedFiles.get(url).promise;
+  const state = { buffer: null, failed: false, promise: null };
+  state.promise = fetch(url)
+    .then((response) => {
+      if (!response.ok) throw new Error(`${response.status}`);
+      return response.arrayBuffer();
+    })
+    // Ancienne forme à rappels : les vieux Safari ne renvoient pas de promesse
+    .then((data) => new Promise((resolve, reject) => audioCtx.decodeAudioData(data, resolve, reject)))
+    .then((buffer) => {
+      state.buffer = buffer;
+      return buffer;
+    })
+    .catch((error) => {
+      state.failed = true;
+      console.warn(`Fichier audio illisible : ${url}`, error);
+      return null;
+    });
+  loadedFiles.set(url, state);
+  return state.promise;
+}
+
+function preloadAudioFiles() {
+  Object.values(MUSIC_FILES).forEach((entry) => {
+    const audio = audioEntry('musiques', entry);
+    if (audio) loadAudioFile(audio.url);
+  });
+  Object.values(SOUND_FILES).forEach((entry) => {
+    const audio = audioEntry('sons', entry);
+    if (audio) loadAudioFile(audio.url);
+  });
+}
+
+export function startBuffer(buffer, { output = master, volume = 1, loop = false } = {}) {
+  const source = audioCtx.createBufferSource();
+  source.buffer = buffer;
+  source.loop = loop;
+  const gain = audioCtx.createGain();
+  gain.gain.value = volume;
+  source.connect(gain).connect(output);
+  source.start();
+  return source;
+}
+
+// Joue le fichier du moment « name » s'il y en a un ; sinon appelle fallback (le son généré).
+export function playSound(name, fallback) {
+  const audio = audioEntry('sons', SOUND_FILES[name]);
+  const state = audio && audioCtx ? loadedFiles.get(audio.url) : null;
+  if (!audio || !audioCtx || (state && state.failed)) {
+    if (fallback) fallback();
+    return;
+  }
+  if (state && state.buffer) startBuffer(state.buffer, { volume: audio.volume });
+  else loadAudioFile(audio.url).then((buffer) => (buffer ? startBuffer(buffer, { volume: audio.volume }) : fallback && fallback()));
+}
+
+// Chaque son généré peut être remplacé par un fichier du même nom dans SOUND_FILES.
+for (const name of Object.keys(sfx)) {
+  const generated = sfx[name];
+  sfx[name] = (...args) => playSound(name, () => generated(...args));
+}
 
 // ---------- Roulement du kart ----------
 // Un souffle doux de pneus sur la route (bruit filtré), plus fort quand ça va vite.

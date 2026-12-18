@@ -3,7 +3,8 @@
 import { game, formatTime } from '../game.js';
 import { drawSprite, PERSON_FRAMES, HERO_PALETTE, MUG as PRIZE_SPRITE, MUG_PALETTE as PRIZE_PALETTE } from '../pixel.js';
 import * as ui from '../ui.js';
-import { chestMusic } from '../audio.js';
+import { chestMusic, playSound } from '../audio.js';
+import { SOUND_FILES } from '../audio-files.js';
 import { save, resetProgress } from '../storage.js';
 import { ENDING, PRIZE } from '../content.js';
 
@@ -17,6 +18,7 @@ const SPARKLE_COLORS = ['#ffcf4a', '#fff4c2', '#ffffff', '#ff9f1c'];
 let state = 'waiting'; // waiting → shaking → rising → revealed
 let stateTime = 0;
 let time = 0;
+let chestFromFile = false;
 let flash = 0;
 let sparkles = [];
 let stars = [];
@@ -49,19 +51,22 @@ function bottleY(l) {
 function openChest() {
   if (state !== 'waiting') return;
   ui.hidePrize();
-  chestMusic.rumble();
+  // Un fichier « chest » remplace les trois temps de la musique du coffre
+  chestFromFile = Boolean(SOUND_FILES.chest);
+  if (chestFromFile) playSound('chest');
+  else chestMusic.rumble();
   setState('shaking');
 }
 
 function onShakeEnd() {
   flash = 0.35;
-  chestMusic.rise();
+  if (!chestFromFile) chestMusic.rise();
   setState('rising');
 }
 
 function onRiseEnd() {
   flash = 0.6;
-  chestMusic.fanfare();
+  if (!chestFromFile) chestMusic.fanfare();
   burstSparkles(60);
   ui.showPrize(PRIZE.title, PRIZE.subtitle);
   setState('revealed');

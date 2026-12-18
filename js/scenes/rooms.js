@@ -4,7 +4,7 @@ import { game } from '../game.js';
 import { drawSprite, GIRL_FRAMES, girlFrames } from '../pixel.js';
 import { character, CHARACTER_SIZE } from '../characters.js';
 import * as ui from '../ui.js';
-import { sfx } from '../audio.js';
+import { sfx, playSound } from '../audio.js';
 import { save, persist } from '../storage.js';
 import { MOTHER, CHAPEL, DOORS } from '../content.js';
 import { announcePendingTrophies } from '../trophies.js';
@@ -403,14 +403,14 @@ async function motherIsOutraged() {
   await new Promise((resolve) => setTimeout(resolve, 700));
   if (game.currentName !== 'house') return;
   motherBounce = 0.3;
-  sfx.miss();
+  playSound('josiOutraged', sfx.miss);
   await ui.dialogue([{ who: MOTHER.name, text: MOTHER.outraged }]);
   motherWalkAway = 0;
 }
 
 async function talkToMother() {
   motherBounce = 0.3;
-  sfx.tap();
+  playSound('josi', sfx.tap);
   const text = MOTHER.lines[motherLineIndex % MOTHER.lines.length];
   motherLineIndex++;
   await ui.dialogue([{ who: MOTHER.name, text }]);
@@ -633,7 +633,7 @@ async function inspectStain() {
   if (firstTime) {
     save.stainFound = true;
     persist();
-    sfx.win();
+    playSound('stain', sfx.win);
   } else {
     sfx.select();
   }

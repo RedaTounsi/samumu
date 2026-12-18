@@ -5,7 +5,7 @@ import { game } from '../game.js';
 import { drawSprite, girlFrames, HEART } from '../pixel.js';
 import { character, CHARACTER_SIZE } from '../characters.js';
 import * as ui from '../ui.js';
-import { sfx } from '../audio.js';
+import { sfx, playSound } from '../audio.js';
 import { save, persist, bodycount, BODYCOUNT_KEYS } from '../storage.js';
 import { DOORS, NPCS, CHAPEL, COUNTER_NAME, BODYCOUNT_TEXT, MEMORY } from '../content.js';
 import { unlockTrophy } from '../trophies.js';
@@ -126,6 +126,7 @@ export const bodycountScene = {
     revealed = false;
     lastBoing = 0;
     ui.hideHud();
+    playSound('bodycount');
   },
 
   exit() {

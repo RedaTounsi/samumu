@@ -1,0 +1,11 @@
+Dossier des fichiers audio du jeu.
+
+audio/musiques : musiques en boucle (une par lieu)
+audio/sons     : sons courts joués à un moment précis
+
+Pour en utiliser un : pose le fichier ici, puis écris son nom dans js/audio-files.js
+en face du bon moment. Tant qu'un moment est vide, le jeu garde sa musique composée
+ou son son généré.
+
+Format conseillé : mp3, 128 kbit/s. Musiques : 1 à 2 min max. Sons : moins de 3 s.
+Pas d'espace ni d'accent dans les noms de fichiers (ex. merlin-hmm.mp3).

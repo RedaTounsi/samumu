@@ -3,7 +3,7 @@
 import { game } from '../game.js';
 import { drawSprite, PERSON_FRAMES, girlFrames, MERLIN_FRAMES, MERLIN_PALETTE, HERO_PALETTE, HEART, hash } from '../pixel.js';
 import * as ui from '../ui.js';
-import { sfx } from '../audio.js';
+import { sfx, playSound } from '../audio.js';
 import { save, persist, allDone, bodycount, gainBodycount, BODYCOUNT_KEYS } from '../storage.js';
 import { INTRO, NPCS, DOORS, GATE_CLOSED, MERLIN, COUNTER_NAME } from '../content.js';
 import { announcePendingTrophies, showTrophyBadges } from '../trophies.js';
@@ -59,6 +59,7 @@ const DOOR_TILES = BUILDINGS.map((building) => building.door).join('');
 
 // a Loline, b Lila, c Auriane
 const NPC_LETTERS = ['a', 'b', 'c'];
+const NPC_SOUNDS = { a: 'loline', b: 'lila', c: 'auriane' }; // noms dans audio-files.js
 // Toutes brunes aux cheveux longs ondulés. Lila : manteau, talons, sac. Auriane : lunettes, tout en noir.
 const NPC_PALETTES = {
   a: { h: '#3b2416', s: '#e8b48a', e: '#1b1b2a', t: '#e94f64', l: '#7a2a4a', b: '#f2f2f2' },
@@ -752,7 +753,7 @@ async function runAction() {
 
   if (action.type === 'door') {
     const door = DOORS[action.number];
-    sfx.select();
+    playSound('door', sfx.select);
     game.go(door.scene === 'house' ? 'house' : 'intro', { door: action.number });
   }
 
@@ -761,6 +762,7 @@ async function runAction() {
     hero.flip = action.col < hero.col;
     const afterStain = npc.linesAfterStain && save.stainFound;
     const lines = afterStain ? npc.linesAfterStain : npc.lines;
+    playSound(NPC_SOUNDS[action.id]);
     if (npc.hearts) {
       ui.startHeartRain();
       acrobaticsTime = 0;
@@ -776,14 +778,14 @@ async function runAction() {
   if (action.type === 'merlin') {
     hero.flip = action.col < hero.col;
     const merlinSays = (lines) => ui.dialogue(lines.map((text) => ({ who: MERLIN.name, text })));
-    sfx.hoHoHo();
+    playSound('merlin', sfx.hoHoHo);
     await merlinSays(MERLIN.intro);
     const answer = await ui.askText({ who: MERLIN.name, text: MERLIN.question, placeholder: 'Ton prénom' });
     const name = answer.trim();
     const normalized = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     if (MERLIN.samNames.includes(normalized)) {
       merlinShockedUntil = time + 4;
-      sfx.miss();
+      playSound('merlinShocked', sfx.miss);
       await merlinSays(MERLIN.samAnswer);
     } else if (MERLIN.answers[normalized]) {
       await merlinSays(MERLIN.answers[normalized]);

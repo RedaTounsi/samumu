@@ -1,7 +1,9 @@
 // Musiques de fond : un morceau original par lieu, joué en boucle en Web Audio.
 // Chaque morceau décrit ses mesures ; le lecteur les programme un peu en avance.
+// Un fichier configuré dans audio-files.js (MUSIC_FILES) passe avant le morceau composé.
 
-import { getAudio, getMaster, now, tone, noise } from './audio.js';
+import { getAudio, getMaster, now, tone, noise, audioEntry, loadAudioFile, startBuffer } from './audio.js';
+import { MUSIC_FILES } from './audio-files.js';
 
 // ---------- Notes ----------
 
@@ -295,12 +297,12 @@ const TRACKS = {
 let current = null;
 let muted = false;
 
-function createBus(track) {
+function createBus(volume, echo) {
   const ctx = getAudio();
   const bus = ctx.createGain();
   bus.gain.value = 0.0001;
-  if (!muted) bus.gain.exponentialRampToValueAtTime(track.volume, now() + 1);
-  if (track.echo) {
+  if (!muted) bus.gain.exponentialRampToValueAtTime(volume, now() + 1);
+  if (echo) {
     // Écho de chapelle : la musique repasse en boucle, de plus en plus faible
     const delay = ctx.createDelay(1);
     delay.delayTime.value = 0.38;
@@ -313,6 +315,42 @@ function createBus(track) {
   return bus;
 }
 
+function playComposed(name) {
+  const track = TRACKS[name];
+  if (!track) return;
+  const beat = 60 / track.bpm;
+  const barLength = beat * (track.beatsPerBar || 4);
+  const bus = createBus(track.volume, track.echo);
+  let barIndex = 0;
+  let barTime = now() + 0.15;
+  const timer = setInterval(() => {
+    while (barTime < now() + 0.5) {
+      track.play(bus, track.bars[barIndex], barTime, beat);
+      barIndex = (barIndex + 1) % track.bars.length;
+      barTime += barLength;
+    }
+  }, 100);
+  current = { name, bus, timer, volume: track.volume };
+}
+
+// Fichier en boucle ; s'il est illisible, on repasse sur le morceau composé.
+function playFile(name, file) {
+  const volume = 0.6 * file.volume;
+  const bus = createBus(volume, false);
+  const playing = { name, bus, timer: null, volume, source: null };
+  current = playing;
+  loadAudioFile(file.url).then((buffer) => {
+    if (current !== playing) return;
+    if (!buffer) {
+      bus.disconnect();
+      current = null;
+      playComposed(name);
+      return;
+    }
+    playing.source = startBuffer(buffer, { output: bus, loop: true });
+  });
+}
+
 export const music = {
   get playing() {
     return current ? current.name : null;
@@ -321,27 +359,17 @@ export const music = {
   play(name) {
     if (current && current.name === name) return;
     this.stop();
-    const track = TRACKS[name];
-    if (!track || !getAudio()) return;
-    const beat = 60 / track.bpm;
-    const barLength = beat * (track.beatsPerBar || 4);
-    const bus = createBus(track);
-    let barIndex = 0;
-    let barTime = now() + 0.15;
-    const timer = setInterval(() => {
-      while (barTime < now() + 0.5) {
-        track.play(bus, track.bars[barIndex], barTime, beat);
-        barIndex = (barIndex + 1) % track.bars.length;
-        barTime += barLength;
-      }
-    }, 100);
-    current = { name, bus, timer, track };
+    if (!getAudio()) return;
+    const file = audioEntry('musiques', MUSIC_FILES[name]);
+    if (file) playFile(name, file);
+    else playComposed(name);
   },
 
   stop() {
     if (!current) return;
     clearInterval(current.timer);
-    const { bus } = current;
+    const { bus, source } = current;
+    if (source) source.stop(now() + 1.5);
     bus.gain.cancelScheduledValues(now());
     bus.gain.setTargetAtTime(0.0001, now(), 0.12);
     setTimeout(() => bus.disconnect(), 1500);
@@ -352,7 +380,7 @@ export const music = {
     muted = value;
     if (!current) return;
     current.bus.gain.cancelScheduledValues(now());
-    current.bus.gain.setTargetAtTime(muted ? 0.0001 : current.track.volume, now(), 0.1);
+    current.bus.gain.setTargetAtTime(muted ? 0.0001 : current.volume, now(), 0.1);
   },
 };
 

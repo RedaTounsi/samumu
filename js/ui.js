@@ -1,6 +1,6 @@
 // Interface HTML par-dessus le canvas : HUD, dialogues, écrans, textes qui sautent.
 
-import { sfx } from './audio.js';
+import { sfx, playSound } from './audio.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -403,7 +403,7 @@ export function showAchievement({ icon, title, text }) {
   root.querySelector('.achievement-text').textContent = text;
   root.classList.remove('leaving');
   root.hidden = false;
-  sfx.win();
+  playSound('trophy', sfx.win);
   return new Promise((resolve) => {
     let closed = false;
     const close = () => {
