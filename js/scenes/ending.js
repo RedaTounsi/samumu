@@ -71,7 +71,8 @@ function onRiseEnd() {
 }
 
 async function showMessage() {
-  const postscript = save.trophies.sin ? '' : `\n\n${ui.escapeHtml(ENDING.chapelPostscript)}`;
+  const postscriptText = save.trophies.sin ? ENDING.chapelPostscript.done : ENDING.chapelPostscript.missed;
+  const postscript = `\n\n${ui.escapeHtml(postscriptText)}`;
   ui.hideAction();
   ui.hidePrize();
   const records = [

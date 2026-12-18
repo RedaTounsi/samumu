@@ -249,6 +249,9 @@ export const ENDING = {
   message: `Voilà mon ${HERO_NAME}, j'espère que le jeu t'a plu et que tu kiffes l'idée du cadeau.
 
 Joyeux Noël mon gâté !`,
-  // Ajouté seulement si le haut fait « Bodycount caché du péché » n'est pas débloqué
-  chapelPostscript: `PS : Je vois que tu n'es pas retourné à la chapelle… J'irais y faire un tour à ta place, c'est important de rester proche de sa foi.`,
+  // PS selon le haut fait « Bodycount caché du péché »
+  chapelPostscript: {
+    missed: `PS : Je vois que tu n'es pas retourné à la chapelle… J'irais y faire un tour à ta place, c'est important de rester proche de sa foi.`,
+    done: `PS : Ah, je vois que tu es déjà repassé à la chapelle avec Loline… Alala, t'es vraiment le cochon que tu penses être ;)`,
+  },
 };

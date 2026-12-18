@@ -957,6 +957,7 @@ function drawIconBadge(ctx, info, done) {
   const icon = ICONS[info.icon];
   const x = info.doorCol * TILE - 1;
   const y = (info.doorRow - 2) * TILE + 6 - cameraY;
+  if (done) drawDoneGlow(ctx, x, y, info.doorCol);
   // Petit panneau en bois, doré une fois l'épreuve réussie
   ctx.fillStyle = '#3b2a1a';
   ctx.fillRect(x, y, 16, 14);
@@ -965,6 +966,15 @@ function drawIconBadge(ctx, info, done) {
   ctx.fillStyle = done ? '#c4901a' : '#c9b48a';
   ctx.fillRect(x + 1, y + 12, 14, 1);
   drawSprite(ctx, icon.rows, icon.colors, x + 3, y + 2);
+}
+
+// Halo doré qui pulse autour du panneau d'une maison terminée, comme une enseigne allumée
+function drawDoneGlow(ctx, x, y, seed) {
+  const pulse = 0.5 + Math.sin(time * 3 + seed) * 0.5;
+  ctx.fillStyle = `rgba(255, 214, 90, ${0.18 + pulse * 0.22})`;
+  ctx.fillRect(x - 3, y - 2, 22, 18);
+  ctx.fillStyle = `rgba(255, 214, 90, ${0.25 + pulse * 0.3})`;
+  ctx.fillRect(x - 2, y - 1, 20, 16);
 }
 
 function drawGate(ctx) {
