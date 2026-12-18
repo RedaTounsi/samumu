@@ -1,5 +1,7 @@
 // État partagé : canvas, taille logique, scène courante.
 
+import { music, SCENE_TRACKS } from './music.js';
+
 export const VIEW_WIDTH = 182;
 
 export const game = {
@@ -15,6 +17,9 @@ export const game = {
     if (this.current && this.current.exit) this.current.exit();
     this.current = this.scenes[name];
     this.currentName = name;
+    // Chaque lieu a sa musique (une scène peut en choisir une autre dans enter)
+    if (!params.preview && SCENE_TRACKS[name]) music.play(SCENE_TRACKS[name]);
+    else music.stop();
     this.current.enter(params);
   },
 };

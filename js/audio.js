@@ -17,6 +17,10 @@ export function unlockAudio() {
   return audioCtx;
 }
 
+export function getMaster() {
+  return master;
+}
+
 export function getAudio() {
   return audioCtx;
 }
@@ -93,7 +97,7 @@ function envelope(gainNode, time, peak, attack, release) {
   gainNode.gain.exponentialRampToValueAtTime(0.0001, time + attack + release);
 }
 
-function tone({ freq, endFreq = freq, type = 'square', time = now(), volume = 0.2, attack = 0.005, release = 0.12, output = master }) {
+export function tone({ freq, endFreq = freq, type = 'square', time = now(), volume = 0.2, attack = 0.005, release = 0.12, output = master }) {
   if (!audioCtx) return;
   const osc = audioCtx.createOscillator();
   const gain = audioCtx.createGain();
@@ -106,7 +110,7 @@ function tone({ freq, endFreq = freq, type = 'square', time = now(), volume = 0.
   osc.stop(time + attack + release + 0.05);
 }
 
-function noise({ time = now(), volume = 0.2, release = 0.1, filterType = 'highpass', filterFreq = 6000, output = master }) {
+export function noise({ time = now(), volume = 0.2, release = 0.1, filterType = 'highpass', filterFreq = 6000, output = master }) {
   if (!audioCtx) return;
   const source = audioCtx.createBufferSource();
   source.buffer = noiseBuffer;
@@ -268,102 +272,5 @@ export const chestMusic = {
     [262, 330, 392, 523].forEach((freq) => tone({ freq, type: 'triangle', time: t + 0.68, volume: 0.1, attack: 0.02, release: 1.8 }));
     for (let i = 0; i < 10; i++) tone({ freq: 1568 + i * 220, type: 'sine', time: t + 0.8 + i * 0.06, volume: 0.04, release: 0.2 });
     noise({ time: t + 0.68, volume: 0.12, release: 1.2, filterType: 'highpass', filterFreq: 7000 });
-  },
-};
-
-// ---------- Musique de la carte (composition originale, ambiance aventure) ----------
-
-const NOTE = { A3: 220, B3: 246.9, 'C#4': 277.2, D4: 293.7, E4: 329.6, 'F#4': 370, G4: 392, A4: 440, B4: 493.9, C5: 523.3, 'C#5': 554.4, D5: 587.3, E5: 659.3, 'F#5': 740, G5: 784, A5: 880, B5: 987.8 };
-const MUSIC_BPM = 108;
-// Accord de chaque mesure : basse + notes pour l'arpège
-const MUSIC_CHORDS = [
-  { bass: 'D4', notes: ['D4', 'F#4', 'A4'] },
-  { bass: 'C5', notes: ['C5', 'E4', 'G4'] },
-  { bass: 'G4', notes: ['G4', 'B4', 'D5'] },
-  { bass: 'D4', notes: ['D4', 'F#4', 'A4'] },
-  { bass: 'B3', notes: ['B3', 'D4', 'F#4'] },
-  { bass: 'G4', notes: ['G4', 'B4', 'D5'] },
-  { bass: 'A3', notes: ['A3', 'C#4', 'E4'] },
-  { bass: 'A3', notes: ['A3', 'C#4', 'E4'] },
-];
-// Mélodie : [note, durée en temps], une ligne par mesure (4 temps)
-const MUSIC_MELODY = [
-  [['A4', 1.5], ['D5', 0.5], ['F#5', 1], ['E5', 1]],
-  [['G5', 1.5], ['E5', 0.5], ['C5', 1], ['D5', 1]],
-  [['B4', 1], ['D5', 1], ['G5', 1.5], ['F#5', 0.5]],
-  [['E5', 1], ['D5', 1], ['A4', 2]],
-  [['F#5', 1.5], ['G5', 0.5], ['A5', 1], ['F#5', 1]],
-  [['G5', 1], ['B5', 1], ['A5', 1], ['G5', 1]],
-  [['F#5', 1], ['E5', 1], ['C#5', 1], ['E5', 1]],
-  [['A5', 3], [null, 1]],
-];
-
-let musicBus = null;
-let musicTimer = null;
-let musicNextBar = 0;
-let musicBarTime = 0;
-let musicMuted = false;
-
-function scheduleMusicBar(barIndex, start) {
-  const beat = 60 / MUSIC_BPM;
-  const chord = MUSIC_CHORDS[barIndex];
-  // Basse : temps 1 et 3, avec une note de passage
-  tone({ freq: NOTE[chord.bass] / 2, type: 'triangle', time: start, volume: 0.35, attack: 0.01, release: beat * 1.6, output: musicBus });
-  tone({ freq: NOTE[chord.bass] / 2, type: 'triangle', time: start + beat * 2, volume: 0.3, attack: 0.01, release: beat * 1.4, output: musicBus });
-  tone({ freq: NOTE[chord.notes[2]] / 2, type: 'triangle', time: start + beat * 3.5, volume: 0.2, attack: 0.01, release: beat * 0.4, output: musicBus });
-  // Arpège façon harpe en croches
-  for (let i = 0; i < 8; i++) {
-    const note = chord.notes[[0, 1, 2, 1][i % 4]];
-    tone({ freq: NOTE[note], type: 'triangle', time: start + i * beat / 2, volume: 0.07, attack: 0.004, release: beat * 0.9, output: musicBus });
-  }
-  // Petits coups de caisse claire en marche
-  [1, 3].forEach((b) => noise({ time: start + b * beat, volume: 0.05, release: 0.06, filterType: 'bandpass', filterFreq: 2500, output: musicBus }));
-  noise({ time: start + 3.75 * beat, volume: 0.03, release: 0.04, filterType: 'bandpass', filterFreq: 2500, output: musicBus });
-  // Mélodie
-  let offset = 0;
-  for (const [note, length] of MUSIC_MELODY[barIndex]) {
-    if (note) {
-      const time = start + offset * beat;
-      tone({ freq: NOTE[note], type: 'square', time, volume: 0.08, attack: 0.01, release: length * beat * 0.9, output: musicBus });
-      tone({ freq: NOTE[note] * 1.003, type: 'triangle', time, volume: 0.1, attack: 0.01, release: length * beat * 0.95, output: musicBus });
-    }
-    offset += length;
-  }
-}
-
-export const music = {
-  start() {
-    if (!audioCtx || musicTimer) return;
-    musicBus = audioCtx.createGain();
-    musicBus.gain.value = musicMuted ? 0 : 0.0001;
-    if (!musicMuted) musicBus.gain.exponentialRampToValueAtTime(0.32, now() + 1.2);
-    musicBus.connect(master);
-    musicNextBar = 0;
-    musicBarTime = now() + 0.15;
-    const barLength = (60 / MUSIC_BPM) * 4;
-    musicTimer = setInterval(() => {
-      while (musicBarTime < now() + 0.4) {
-        scheduleMusicBar(musicNextBar, musicBarTime);
-        musicNextBar = (musicNextBar + 1) % MUSIC_CHORDS.length;
-        musicBarTime += barLength;
-      }
-    }, 100);
-  },
-  stop() {
-    if (!musicTimer) return;
-    clearInterval(musicTimer);
-    musicTimer = null;
-    const bus = musicBus;
-    bus.gain.cancelScheduledValues(now());
-    bus.gain.setTargetAtTime(0, now(), 0.15);
-    setTimeout(() => bus.disconnect(), 1200);
-    musicBus = null;
-  },
-  setMuted(muted) {
-    musicMuted = muted;
-    if (musicBus) {
-      musicBus.gain.cancelScheduledValues(now());
-      musicBus.gain.setTargetAtTime(muted ? 0 : 0.32, now(), 0.1);
-    }
   },
 };

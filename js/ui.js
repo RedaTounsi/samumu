@@ -299,6 +299,7 @@ export function showHud({ title = '', info = '', onBack = null }) {
   $('#hud-title').textContent = title;
   $('#hud-info').textContent = info;
   $('#hud-back').hidden = !onBack;
+  $('#hud-music').hidden = !musicHandler;
   backHandler = onBack;
 }
 
@@ -313,20 +314,15 @@ $('#hud-music').addEventListener('click', () => {
   if (musicHandler) musicHandler();
 });
 
-export function showMusicButton(muted, onToggle) {
+// À appeler une fois au démarrage : le bouton apparaît ensuite avec le HUD, partout.
+export function setupMusicButton(muted, onToggle) {
   const button = $('#hud-music');
-  button.hidden = false;
   button.classList.toggle('off', muted);
   musicHandler = () => {
     muted = !muted;
     button.classList.toggle('off', muted);
     onToggle(muted);
   };
-}
-
-export function hideMusicButton() {
-  $('#hud-music').hidden = true;
-  musicHandler = null;
 }
 
 export function hideHud() {

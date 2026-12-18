@@ -14,7 +14,8 @@ import { frisbeeScene } from './scenes/frisbee.js';
 import { introScene } from './scenes/intro.js';
 import { bodycountScene } from './scenes/bodycount.js';
 import { HERO_NAME } from './content.js';
-import { allDone, resetProgress } from './storage.js';
+import { allDone, resetProgress, save, persist } from './storage.js';
+import { music } from './music.js';
 
 const app = document.getElementById('app');
 const canvas = document.getElementById('game');
@@ -145,6 +146,14 @@ async function start() {
   }
   game.go('hub', {});
 }
+
+// Bouton ♪ : coupe ou remet la musique partout, et s'en souvient
+music.setMuted(save.musicOff);
+ui.setupMusicButton(save.musicOff, (muted) => {
+  save.musicOff = muted;
+  persist();
+  music.setMuted(muted);
+});
 
 requestAnimationFrame(frame);
 start();

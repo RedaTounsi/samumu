@@ -3,7 +3,7 @@
 import { game } from '../game.js';
 import { drawSprite, PERSON_FRAMES, girlFrames, MERLIN_FRAMES, MERLIN_PALETTE, HERO_PALETTE, HEART, hash } from '../pixel.js';
 import * as ui from '../ui.js';
-import { sfx, music } from '../audio.js';
+import { sfx } from '../audio.js';
 import { save, persist, allDone, bodycount, gainBodycount, BODYCOUNT_KEYS } from '../storage.js';
 import { INTRO, NPCS, DOORS, GATE_CLOSED, MERLIN, COUNTER_NAME } from '../content.js';
 
@@ -658,13 +658,7 @@ export const hubScene = {
     updateCamera(0, true);
     if (params.preview) return; // décor derrière l'écran titre
     ui.showHud({ title: '', info: hudInfo() });
-    music.setMuted(save.musicOff);
-    music.start();
-    ui.showMusicButton(save.musicOff, (muted) => {
-      save.musicOff = muted;
-      persist();
-      music.setMuted(muted);
-    });
+
 
     if (!save.seenIntro) {
       await ui.dialogue(INTRO);
@@ -679,8 +673,6 @@ export const hubScene = {
     lastHeroTile = [hero.col, hero.row];
     acrobaticsTime = -1;
     ui.stopHeartRain();
-    music.stop();
-    ui.hideMusicButton();
     ui.hideHud();
   },
 

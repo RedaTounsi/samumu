@@ -1,7 +1,7 @@
 // Met le jeu en cache pour qu'il marche hors ligne.
 // Monter CACHE_VERSION à chaque mise en ligne pour que les téléphones récupèrent la nouvelle version.
 
-const CACHE_VERSION = 'samumu-v9';
+const CACHE_VERSION = 'samumu-v10';
 const FILES = [
   './',
   'index.html',
@@ -10,6 +10,7 @@ const FILES = [
   'js/main.js',
   'js/game.js',
   'js/audio.js',
+  'js/music.js',
   'js/storage.js',
   'js/ui.js',
   'js/pixel.js',

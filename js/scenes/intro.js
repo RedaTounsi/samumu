@@ -5,6 +5,7 @@ import { drawSprite, girlFrames } from '../pixel.js';
 import { character, CHARACTER_SIZE } from '../characters.js';
 import * as ui from '../ui.js';
 import { sfx } from '../audio.js';
+import { music, SCENE_TRACKS } from '../music.js';
 import { save } from '../storage.js';
 import { DOORS, COUNTER_NAME } from '../content.js';
 
@@ -102,6 +103,7 @@ export const introScene = {
     doorNumber = params.door;
     door = DOORS[doorNumber];
     time = 0;
+    if (SCENE_TRACKS[door.scene]) music.play(SCENE_TRACKS[door.scene]);
     ui.hideHud();
     sfx.select();
     setTimeout(() => {
