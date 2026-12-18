@@ -3,7 +3,9 @@
 import { game, formatTime } from '../game.js';
 import { hash } from '../pixel.js';
 import * as ui from '../ui.js';
-import { sfx, createEngine } from '../audio.js';
+import { sfx, createEngine, playSound } from '../audio.js';
+import { SOUND_FILES } from '../audio-files.js';
+import { music } from '../music.js';
 import { save, persist } from '../storage.js';
 
 const WORLD_MARGIN = 220; // décor autour du circuit, pour ne jamais voir le bord
@@ -33,6 +35,8 @@ const kart = { x: 0, y: 0, angle: 0, speed: 0, trackIndex: 0, boostTime: 0, onRo
 let camera = { x: 0, y: 0 };
 let state = 'countdown';
 let countdown = 0;
+let startFromFile = false; // le fichier de départ remplace les bips
+let startSoundPlaying = null;
 let raceTime = 0;
 let lap = 1;
 let passedHalfway = false;
@@ -371,7 +375,15 @@ export const kartScene = {
     Object.assign(kart, { x: sx - 10 * Math.cos(Math.atan2(ny - sy, nx - sx)), y: sy, angle: Math.atan2(ny - sy, nx - sx), speed: 0, trackIndex: 0, boostTime: 0, onRoad: true });
     kart.y = sy - 10 * Math.sin(kart.angle);
     state = 'countdown';
-    countdown = 4;
+    // « 3 » s'affiche quand countdown passe 3,6 : on le cale sur le premier bip du fichier
+    const startSound = SOUND_FILES.kartStart;
+    startFromFile = Boolean(startSound && startSound.file);
+    countdown = startFromFile ? (startSound.firstBeep || 0) + 3.6 : 4;
+    if (startFromFile) {
+      // La musique de course attend le départ, pour ne pas couvrir le son
+      music.stop();
+      startSoundPlaying = playSound('kartStart');
+    }
     raceTime = 0;
     lap = 1;
     lapStart = 0;
@@ -385,6 +397,8 @@ export const kartScene = {
   },
 
   exit() {
+    if (startSoundPlaying) startSoundPlaying.fadeOut(0.3);
+    startSoundPlaying = null;
     if (engine) engine.stop();
     engine = null;
     state = 'quit';
@@ -409,12 +423,17 @@ export const kartScene = {
       const before = Math.ceil(countdown - 0.6);
       countdown -= dt;
       const after = Math.ceil(countdown - 0.6);
-      if (after !== before && after >= 0) {
+      if (after !== before && after >= 0 && after <= 3) {
         if (after > 0) {
-          sfx.beep(false);
+          if (!startFromFile) sfx.beep(false);
           ui.pop(String(after), 'big');
         } else {
-          sfx.beep(true);
+          if (!startFromFile) sfx.beep(true);
+          else {
+            // Le son de départ s'efface pendant que la musique de course monte doucement
+            if (startSoundPlaying) startSoundPlaying.fadeOut(1.5);
+            music.play('kart', { fadeIn: 3 });
+          }
           ui.pop('Partez !', 'big perfect');
           state = 'racing';
         }

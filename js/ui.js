@@ -48,6 +48,8 @@ export function dialogue(lines, choices = []) {
 
     function showLine() {
       const line = lines[index];
+      // style 'divine' : la boîte descend du haut, dorée (la voix de Jésus)
+      root.classList.toggle('divine', line.style === 'divine');
       whoEl.textContent = line.who || '';
       textEl.textContent = '';
       choicesEl.innerHTML = '';
@@ -91,6 +93,7 @@ export function dialogue(lines, choices = []) {
       clearInterval(timer);
       root.removeEventListener('pointerdown', onTap);
       root.hidden = true;
+      root.classList.remove('divine');
       dialogOpen = false;
       resolve(value);
     }

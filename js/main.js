@@ -14,7 +14,7 @@ import { frisbeeScene } from './scenes/frisbee.js';
 import { introScene } from './scenes/intro.js';
 import { bodycountScene } from './scenes/bodycount.js';
 import { HERO_NAME } from './content.js';
-import { allDone, resetProgress, save, persist } from './storage.js';
+import { allDone, resetProgress, save, persist, TEST_SAVES, loadTestSave } from './storage.js';
 import { music } from './music.js';
 
 const app = document.getElementById('app');
@@ -153,8 +153,24 @@ async function start() {
     stopWatching();
     unlockAudio();
     if (choice === 'secret') {
-      game.go('ending');
-      return;
+      const test = await ui.showScreen({
+        title: 'Tests',
+        body: 'Charger une partie :',
+        buttons: [
+          ...Object.entries(TEST_SAVES).map(([value, label]) => ({ label, value })),
+          { label: 'Aller au coffre de fin', value: 'ending' },
+          { label: 'Annuler', value: 'cancel' },
+        ],
+      });
+      if (test === 'ending') {
+        game.go('ending');
+        return;
+      }
+      if (test !== 'cancel') {
+        loadTestSave(test);
+        break;
+      }
+      continue;
     }
     if (choice !== 'new') break;
     if (await ui.confirmNewGame()) {

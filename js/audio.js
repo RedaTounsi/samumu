@@ -1,6 +1,6 @@
 // Les sons sont générés ici (Web Audio). Un fichier posé dans audio/ (voir audio-files.js) les remplace.
 
-import { MUSIC_FILES, SOUND_FILES } from './audio-files.js';
+import { SOUND_FILES } from './audio-files.js';
 
 let audioCtx = null;
 let master = null;
@@ -246,15 +246,18 @@ export function loadAudioFile(url) {
   return state.promise;
 }
 
+// Seuls les sons courts sont préchargés. Les musiques, lourdes une fois décodées
+// (environ 40 Mo par minute), se chargent quand on en a besoin.
 function preloadAudioFiles() {
-  Object.values(MUSIC_FILES).forEach((entry) => {
-    const audio = audioEntry('musiques', entry);
-    if (audio) loadAudioFile(audio.url);
-  });
   Object.values(SOUND_FILES).forEach((entry) => {
     const audio = audioEntry('sons', entry);
     if (audio) loadAudioFile(audio.url);
   });
+}
+
+// Libère un fichier décodé (une musique qu'on vient de quitter)
+export function forgetAudioFile(url) {
+  loadedFiles.delete(url);
 }
 
 export function startBuffer(buffer, { output = master, volume = 1, loop = false } = {}) {
@@ -265,7 +268,7 @@ export function startBuffer(buffer, { output = master, volume = 1, loop = false 
   gain.gain.value = volume;
   source.connect(gain).connect(output);
   source.start();
-  return source;
+  return { source, gain };
 }
 
 // Joue le fichier du moment « name » s'il y en a un ; sinon appelle fallback (le son généré).
@@ -276,8 +279,22 @@ export function playSound(name, fallback) {
     if (fallback) fallback();
     return;
   }
-  if (state && state.buffer) startBuffer(state.buffer, { volume: audio.volume });
-  else loadAudioFile(audio.url).then((buffer) => (buffer ? startBuffer(buffer, { volume: audio.volume }) : fallback && fallback()));
+  // Poignée pour couper le son en fondu, même s'il est encore en chargement
+  const handle = { playing: null, fadeOut(seconds) { if (this.playing) fadeOutAndStop(this.playing, seconds); else this.cancelled = true; } };
+  const start = (buffer) => {
+    if (handle.cancelled) return;
+    handle.playing = startBuffer(buffer, { volume: audio.volume });
+  };
+  if (state && state.buffer) start(state.buffer);
+  else loadAudioFile(audio.url).then((buffer) => (buffer ? start(buffer) : fallback && fallback()));
+  return handle;
+}
+
+export function fadeOutAndStop({ source, gain }, seconds) {
+  gain.gain.cancelScheduledValues(now());
+  gain.gain.setValueAtTime(gain.gain.value, now());
+  gain.gain.linearRampToValueAtTime(0.0001, now() + seconds);
+  source.stop(now() + seconds + 0.05);
 }
 
 // Chaque son généré peut être remplacé par un fichier du même nom dans SOUND_FILES.

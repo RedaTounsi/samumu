@@ -66,6 +66,27 @@ export function resetProgress() {
   persist();
 }
 
+// Sauvegardes de test (menu secret). Les records et le réglage du son restent.
+export const TEST_SAVES = {
+  start: 'Tout début (intro de Reda)',
+  beforeGate: '5/6 : tâche trouvée, Loline donne le dernier',
+  allDone: '6/6 : grille ouverte, Loline suit Sam',
+};
+
+export function loadTestSave(name) {
+  resetProgress();
+  if (name === 'beforeGate' || name === 'allDone') {
+    BODYCOUNT_KEYS.forEach((key) => { save.done[key] = key !== 'loline'; });
+    save.stainFound = true;
+    save.seenIntro = true;
+  }
+  if (name === 'allDone') {
+    save.done.loline = true;
+    save.lolineFollows = true;
+  }
+  persist();
+}
+
 export function allDone() {
   return bodycount() === BODYCOUNT_KEYS.length;
 }

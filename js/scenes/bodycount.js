@@ -6,9 +6,11 @@ import { drawSprite, girlFrames, HEART } from '../pixel.js';
 import { character, CHARACTER_SIZE } from '../characters.js';
 import * as ui from '../ui.js';
 import { sfx, playSound } from '../audio.js';
+import { music } from '../music.js';
 import { save, persist, bodycount, BODYCOUNT_KEYS } from '../storage.js';
 import { DOORS, NPCS, CHAPEL, COUNTER_NAME, BODYCOUNT_TEXT, MEMORY } from '../content.js';
 import { unlockTrophy } from '../trophies.js';
+import { drawChapelScenery, drawDivineLight } from './rooms.js';
 
 const SCALE = 4;
 const APPROACH_END = 1.4; // les deux persos se rejoignent
@@ -126,6 +128,8 @@ export const bodycountScene = {
     revealed = false;
     lastBoing = 0;
     ui.hideHud();
+    // Avec Loline (souvenir ou rebelote), on est dans la chapelle : on garde sa musique
+    if (memory || again) music.play('chapel');
     playSound('bodycount');
   },
 
@@ -245,7 +249,7 @@ function drawMemory(ctx) {
   ctx.clip();
   // On cadre la scène autour des deux persos, sans la déformer
   const sourceH = game.width * (cloud.h / cloud.w);
-  const sourceY = game.height * 0.72 - sourceH * 0.8;
+  const sourceY = game.height * 0.72 - sourceH * 0.9; // assez haut pour voir la croix et l'autel
   ctx.drawImage(kenCanvas, 0, sourceY, game.width, sourceH, cloud.cx - cloud.w / 2, cloud.cy - cloud.h / 2, cloud.w, cloud.h);
   ctx.fillStyle = 'rgba(255, 214, 170, 0.22)'; // teinte sépia
   ctx.fillRect(0, 0, game.width, game.height);
@@ -263,14 +267,20 @@ function drawMemory(ctx) {
 
 function drawKen(ctx) {
   {
-    // Fond tamisé
-    ctx.fillStyle = partner.color;
-    ctx.fillRect(0, 0, game.width, game.height);
-    ctx.fillStyle = 'rgba(233, 79, 100, 0.15)';
-    for (let y = 0; y < game.height; y += 20) ctx.fillRect(0, y, game.width, 10);
     const floorY = Math.round(game.height * 0.72);
-    ctx.fillStyle = 'rgba(0,0,0,0.3)';
-    ctx.fillRect(0, floorY, game.width, game.height - floorY);
+    // Avec Loline après la tâche (souvenir ou rebelote), ça se passe dans la chapelle
+    const inChapel = memory || again;
+    if (inChapel) {
+      drawChapelScenery(ctx, sceneTime);
+    } else {
+      // Fond tamisé
+      ctx.fillStyle = partner.color;
+      ctx.fillRect(0, 0, game.width, game.height);
+      ctx.fillStyle = 'rgba(233, 79, 100, 0.15)';
+      for (let y = 0; y < game.height; y += 20) ctx.fillRect(0, y, game.width, 10);
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.fillRect(0, floorY, game.width, game.height - floorY);
+    }
 
     // Les deux se rapprochent
     const approach = easeOut(time / APPROACH_END);
@@ -278,6 +288,7 @@ function drawKen(ctx) {
     const hop = revealed ? Math.round(Math.abs(Math.sin(time * 6)) * 5) : 0;
     drawSam(ctx, game.width / 2 - gap, floorY - hop);
     partner.draw(ctx, game.width / 2 + gap, floorY, true);
+    if (inChapel) drawDivineLight(ctx, game.width / 2, floorY, 1, sceneTime);
 
     // Rideau qui tombe puis remonte, et qui tremble pendant…
     const down = easeOut((time - APPROACH_END) / (CURTAIN_DOWN - APPROACH_END));

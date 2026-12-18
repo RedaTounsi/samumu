@@ -31,7 +31,7 @@ let obstacles = []; // zones du sol où Sam ne peut pas mettre les pieds (table�
 const LOLINE_PALETTE = { h: '#3b2416', s: '#e8b48a', e: '#1b1b2a', t: '#e94f64', l: '#7a2a4a', b: '#f2f2f2' };
 const LOLINE_FRAMES = girlFrames();
 const LOLINE_SCALE = 5;
-const loline = { x: 0, y: 0 };
+const loline = { x: 0, y: 0, hold: false }; // hold : reste sur place (cinématique)
 
 function placeLoline() {
   loline.x = hero.x - 30;
@@ -39,6 +39,7 @@ function placeLoline() {
 }
 
 function updateLoline(dt) {
+  if (loline.hold) return;
   const targetX = hero.x + (hero.flip ? 30 : -30);
   const blend = Math.min(1, dt * 3);
   loline.x += (targetX - loline.x) * blend;
@@ -594,6 +595,63 @@ function drawChapelRoom(ctx, l) {
   [12, 20, 28, game.width - 32, game.width - 24, game.width - 16].forEach((x, i) => drawCandle(ctx, x, l.wallBottom + 14 + (i % 3) * 3, 6 + (i % 3) * 3));
 }
 
+// Le décor de la chapelle, pour la scène de ken (souvenir et rebelote)
+export function drawChapelScenery(ctx, sceneTime) {
+  time = sceneTime;
+  drawChapelRoom(ctx, chapelLayout());
+}
+
+// Lumière divine : un faisceau doré tombe du haut sur (centerX, groundY).
+// strength de 0 à 1 pour le fondu d'apparition.
+export function drawDivineLight(ctx, centerX, groundY, strength, t) {
+  if (strength <= 0) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const topWidth = 26;
+  const bottomWidth = 96;
+  const beam = (widthTop, widthBottom, alpha) => {
+    const gradient = ctx.createLinearGradient(0, 0, 0, groundY);
+    gradient.addColorStop(0, `rgba(255, 236, 160, ${alpha})`);
+    gradient.addColorStop(1, `rgba(255, 214, 90, ${alpha * 0.35})`);
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.moveTo(centerX - widthTop / 2, 0);
+    ctx.lineTo(centerX + widthTop / 2, 0);
+    ctx.lineTo(centerX + widthBottom / 2, groundY);
+    ctx.lineTo(centerX - widthBottom / 2, groundY);
+    ctx.fill();
+  };
+  // Faisceau large et doux, puis un cœur plus lumineux qui respire
+  beam(topWidth, bottomWidth, 0.22 * strength);
+  beam(topWidth * 0.5, bottomWidth * 0.55, (0.16 + Math.sin(t * 2) * 0.05) * strength);
+  // Rayons fins qui ondulent
+  for (let i = -2; i <= 2; i++) {
+    const sway = Math.sin(t * 1.3 + i) * 4;
+    ctx.fillStyle = `rgba(255, 250, 220, ${(0.08 + 0.05 * Math.sin(t * 3 + i * 2)) * strength})`;
+    ctx.beginPath();
+    ctx.moveTo(centerX + i * 4 - 1, 0);
+    ctx.lineTo(centerX + i * 4 + 1, 0);
+    ctx.lineTo(centerX + i * 18 + sway + 2, groundY);
+    ctx.lineTo(centerX + i * 18 + sway - 2, groundY);
+    ctx.fill();
+  }
+  // Halo au sol
+  const pool = ctx.createRadialGradient(centerX, groundY, 2, centerX, groundY, bottomWidth * 0.7);
+  pool.addColorStop(0, `rgba(255, 236, 160, ${0.45 * strength})`);
+  pool.addColorStop(1, 'rgba(255, 236, 160, 0)');
+  ctx.fillStyle = pool;
+  ctx.fillRect(centerX - bottomWidth, groundY - bottomWidth * 0.35, bottomWidth * 2, bottomWidth * 0.7);
+  // Poussière dorée qui descend dans le faisceau
+  for (let i = 0; i < 18; i++) {
+    const fall = (t * (10 + (i % 5) * 4) + i * 37) % groundY;
+    const spread = (fall / groundY) * bottomWidth * 0.45;
+    const x = centerX + Math.sin(i * 12.9 + t * 0.8) * spread;
+    ctx.fillStyle = `rgba(255, 255, 230, ${(0.5 + 0.5 * Math.sin(t * 5 + i)) * strength})`;
+    ctx.fillRect(Math.round(x), Math.round(fall), 1, 1);
+  }
+  ctx.restore();
+}
+
 function drawStain(ctx, s) {
   const cx = s.x + s.w / 2;
   const cy = s.y + s.h / 2;
@@ -646,27 +704,62 @@ async function inspectSecondStain() {
   await ui.dialogue([{ who: '', text: CHAPEL.secondStain }]);
 }
 
+// ---------- Rebelote avec Loline ----------
+// Ils marchent jusqu'au milieu, la lumière divine descend, une voix leur parle… puis ken.
+
+let lightStrength = 0; // 0 à 1, la lumière divine qui apparaît
+let rebelote = null; // { lightOn } pendant la cinématique
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function startRebelote() {
+  rebelote = { lightOn: false };
+  const l = chapelLayout();
+  const centerY = Math.round((l.floor.top + l.floor.bottom) / 2) + 6;
+  walkTo(game.width / 2 + 16, centerY, async () => {
+    // Face à face au milieu, sous la croix
+    hero.flip = true;
+    loline.hold = true;
+    loline.x = game.width / 2 - 16;
+    loline.y = hero.y - 2;
+    await wait(500);
+    if (!rebelote) return;
+    rebelote.lightOn = true;
+    playSound('divineLight', sfx.gate);
+    await wait(1600);
+    if (game.currentName !== 'chapel') return;
+    await ui.dialogue(CHAPEL.jesus.map((text) => ({ who: CHAPEL.jesusName, text, style: 'divine' })));
+    if (game.currentName !== 'chapel') return;
+    game.go('bodycount', { key: 'loline', again: true });
+  });
+}
+
 export const chapelScene = {
   enter(params = {}) {
-    // Retour à la chapelle avec Loline : la cinématique se rejoue, et laisse une deuxième tâche
-    if (save.lolineFollows && !save.secondStain && !params.afterKen) {
-      game.go('bodycount', { key: 'loline', again: true });
-      return;
-    }
     time = 0;
     obstacles = [];
+    rebelote = null;
+    lightStrength = 0;
+    loline.hold = false;
     startOnMat(game.height - 36);
     placeLoline();
     ui.showHud({ title: CHAPEL.door, info: '' });
+    // Retour à la chapelle avec Loline : la cinématique, puis une deuxième tâche
+    if (save.lolineFollows && !save.secondStain && !params.afterKen) {
+      startRebelote();
+      return;
+    }
     if (params.afterKen) announcePendingTrophies(); // bodycount caché du péché
   },
 
   exit() {
     ui.hideHud();
+    rebelote = null;
+    loline.hold = false;
   },
 
   pointerDown(x, y) {
-    if (ui.isBusy()) return;
+    if (ui.isBusy() || rebelote) return;
     const l = chapelLayout();
     if (isInside(x, y, l.stain, 14)) {
       walkTo(l.stain.x + l.stain.w + 26, l.stain.y + l.stain.h, inspectStain); // à côté, pour ne pas la cacher
@@ -687,7 +780,8 @@ export const chapelScene = {
   update(dt) {
     time += dt;
     stainSparkle = Math.max(0, stainSparkle - dt * 1.5);
-    if (!ui.isBusy()) updateWalk(dt);
+    if (rebelote && rebelote.lightOn) lightStrength = Math.min(1, lightStrength + dt / 1.2);
+    if (!ui.isBusy() || rebelote) updateWalk(dt);
     updateLoline(dt);
   },
 
@@ -702,5 +796,6 @@ export const chapelScene = {
       ...lolineEntry(ctx),
     ];
     people.sort((a, b) => a.y - b.y).forEach((person) => person.draw());
+    drawDivineLight(ctx, game.width / 2, hero.y, lightStrength, time);
   },
 };

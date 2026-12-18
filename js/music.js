@@ -2,7 +2,7 @@
 // Chaque morceau décrit ses mesures ; le lecteur les programme un peu en avance.
 // Un fichier configuré dans audio-files.js (MUSIC_FILES) passe avant le morceau composé.
 
-import { getAudio, getMaster, now, tone, noise, audioEntry, loadAudioFile, startBuffer } from './audio.js';
+import { getAudio, getMaster, now, tone, noise, audioEntry, loadAudioFile, startBuffer, forgetAudioFile } from './audio.js';
 import { MUSIC_FILES } from './audio-files.js';
 
 // ---------- Notes ----------
@@ -253,7 +253,7 @@ const TRACKS = {
   // Chapelle : orgue, chœur et cloche, très lent et mystique
   chapel: {
     bpm: 52,
-    volume: 0.3,
+    volume: 0.45,
     echo: true,
     bars: [
       { chord: ['D3', 'A3', 'F4'], voice: 'A4', bell: 'D5' },
@@ -297,11 +297,12 @@ const TRACKS = {
 let current = null;
 let muted = false;
 
-function createBus(volume, echo) {
+function createBus(volume, echo, fadeIn = 1) {
   const ctx = getAudio();
   const bus = ctx.createGain();
   bus.gain.value = 0.0001;
-  if (!muted) bus.gain.exponentialRampToValueAtTime(volume, now() + 1);
+  bus.gain.setValueAtTime(0.0001, now());
+  if (!muted) bus.gain.linearRampToValueAtTime(volume, now() + fadeIn);
   if (echo) {
     // Écho de chapelle : la musique repasse en boucle, de plus en plus faible
     const delay = ctx.createDelay(1);
@@ -315,12 +316,12 @@ function createBus(volume, echo) {
   return bus;
 }
 
-function playComposed(name) {
+function playComposed(name, fadeIn) {
   const track = TRACKS[name];
   if (!track) return;
   const beat = 60 / track.bpm;
   const barLength = beat * (track.beatsPerBar || 4);
-  const bus = createBus(track.volume, track.echo);
+  const bus = createBus(track.volume, track.echo, fadeIn);
   let barIndex = 0;
   let barTime = now() + 0.15;
   const timer = setInterval(() => {
@@ -334,20 +335,20 @@ function playComposed(name) {
 }
 
 // Fichier en boucle ; s'il est illisible, on repasse sur le morceau composé.
-function playFile(name, file) {
+function playFile(name, file, fadeIn) {
   const volume = 0.6 * file.volume;
-  const bus = createBus(volume, false);
-  const playing = { name, bus, timer: null, volume, source: null };
+  const bus = createBus(volume, false, fadeIn);
+  const playing = { name, bus, timer: null, volume, source: null, url: file.url };
   current = playing;
   loadAudioFile(file.url).then((buffer) => {
     if (current !== playing) return;
     if (!buffer) {
       bus.disconnect();
       current = null;
-      playComposed(name);
+      playComposed(name, fadeIn);
       return;
     }
-    playing.source = startBuffer(buffer, { output: bus, loop: true });
+    playing.source = startBuffer(buffer, { output: bus, loop: true }).source;
   });
 }
 
@@ -356,20 +357,27 @@ export const music = {
     return current ? current.name : null;
   },
 
-  play(name) {
+  // fadeIn : durée de la montée du volume, en secondes
+  play(name, { fadeIn = 1 } = {}) {
     if (current && current.name === name) return;
+    const file = audioEntry('musiques', MUSIC_FILES[name]);
+    // Même fichier sous un autre nom (écran de Noé puis le bar) : la musique continue
+    if (current && file && current.url === file.url) {
+      current.name = name;
+      return;
+    }
     this.stop();
     if (!getAudio()) return;
-    const file = audioEntry('musiques', MUSIC_FILES[name]);
-    if (file) playFile(name, file);
-    else playComposed(name);
+    if (file) playFile(name, file, fadeIn);
+    else playComposed(name, fadeIn);
   },
 
   stop() {
     if (!current) return;
     clearInterval(current.timer);
-    const { bus, source } = current;
+    const { bus, source, url } = current;
     if (source) source.stop(now() + 1.5);
+    if (url) forgetAudioFile(url);
     bus.gain.cancelScheduledValues(now());
     bus.gain.setTargetAtTime(0.0001, now(), 0.12);
     setTimeout(() => bus.disconnect(), 1500);

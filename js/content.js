@@ -105,7 +105,7 @@ export const MERLIN = {
 export const MOTHER = {
   name: `Josi`,
   // Quand Sam ressort de la chapelle après y être retourné avec Loline
-  outraged: `Oh mon Dieu… Comment vous osez ?!`,
+  outraged: `Oh mon Dieu… Comment avez-vous osé !!?`,
   lines: [
     `J'ai lavé ton linge.`,
     `J'ai repassé tes t-shirts. Même ceux de la salle.`,
@@ -125,6 +125,9 @@ export const CHAPEL = {
   againTitle: `Rebelote avec Loline !`,
   againSubtitle: `Dans la chapelle. Encore.`,
   secondStain: `Une deuxième tâche blanche suspecte.\nÇa devient une habitude.`,
+  // La voix qui descend sur eux avant la rebelote
+  jesusName: `Jésus`,
+  jesus: [`Oh, mes enfants…`, `Vous n'allez quand même pas…`],
 };
 
 // ---------- Les portes ----------
