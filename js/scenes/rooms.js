@@ -7,6 +7,7 @@ import * as ui from '../ui.js';
 import { sfx } from '../audio.js';
 import { save, persist } from '../storage.js';
 import { MOTHER, CHAPEL, DOORS } from '../content.js';
+import { announcePendingTrophies } from '../trophies.js';
 
 const SCALE = 3;
 const PERSON_WIDTH = CHARACTER_SIZE.width * SCALE;
@@ -14,7 +15,7 @@ const PERSON_HEIGHT = CHARACTER_SIZE.height * SCALE;
 const WALK_SPEED = 75;
 // La maman comme dans la première version : sprite simple agrandi, avec un chignon.
 const MOTHER_PALETTE = { h: '#1b1210', s: '#6b4430', e: '#f3efe6', t: '#c0392b', l: '#c0392b', b: '#2a1a14' };
-const MOTHER_SCALE = 4;
+const MOTHER_SCALE = 6;
 const MOTHER_WIDTH = GIRL_FRAMES[0][0].length * MOTHER_SCALE;
 const MOTHER_HEIGHT = GIRL_FRAMES[0].length * MOTHER_SCALE;
 
@@ -23,7 +24,8 @@ let motherLineIndex = 0;
 let motherBounce = 0;
 let motherWalkAway = null; // décalage en x pendant que Josi s'en va
 let stainSparkle = 0;
-const hero = { x: 0, y: 0, targetX: 0, targetY: 0, flip: false, onArrive: null };
+const hero = { x: 0, y: 0, targetX: 0, targetY: 0, flip: false, onArrive: null, path: [] };
+let obstacles = []; // zones du sol où Sam ne peut pas mettre les pieds (table…)
 
 // Une fois les 6 bodycounts : Loline suit Sam aussi dans la maison
 const LOLINE_PALETTE = { h: '#3b2416', s: '#e8b48a', e: '#1b1b2a', t: '#e94f64', l: '#7a2a4a', b: '#f2f2f2' };
@@ -67,6 +69,56 @@ function drawHintArrow(ctx, centerX, bottomY) {
   ctx.fillRect(centerX, y + 6, 1, 1);
 }
 
+// ---------- Sortie : un tapis avec une flèche peinte, en bas de la pièce ----------
+
+function exitMat() {
+  return { x: game.width / 2 - 18, y: game.height - 28, w: 36, h: 20 };
+}
+
+function drawExitMat(ctx, colors) {
+  const mat = exitMat();
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.fillRect(mat.x + 1, mat.y + 2, mat.w, mat.h);
+  ctx.fillStyle = colors.edge;
+  ctx.fillRect(mat.x, mat.y, mat.w, mat.h);
+  ctx.fillStyle = colors.mat;
+  ctx.fillRect(mat.x + 2, mat.y + 2, mat.w - 4, mat.h - 4);
+  // Franges
+  ctx.fillStyle = colors.edge;
+  for (let x = mat.x + 2; x < mat.x + mat.w; x += 4) ctx.fillRect(x, mat.y + mat.h, 2, 2);
+  // Flèche vers le bas qui palpite
+  const glow = 0.75 + Math.sin(time * 4) * 0.25;
+  const cx = Math.round(mat.x + mat.w / 2);
+  const top = Math.round(mat.y + 4 + Math.abs(Math.sin(time * 3)) * 2);
+  ctx.globalAlpha = glow;
+  ctx.fillStyle = '#ffcf4a';
+  ctx.fillRect(cx - 2, top, 4, 5);
+  ctx.fillRect(cx - 6, top + 5, 12, 2);
+  ctx.fillRect(cx - 4, top + 7, 8, 2);
+  ctx.fillRect(cx - 2, top + 9, 4, 2);
+  ctx.globalAlpha = 1;
+}
+
+function tappedExit(x, y) {
+  return isInside(x, y, exitMat(), 8);
+}
+
+function walkToExit(leave) {
+  const mat = exitMat();
+  walkTo(mat.x + mat.w / 2, mat.y + mat.h - 4, () => {
+    sfx.select();
+    leave();
+  });
+}
+
+function startOnMat(walkUpTo) {
+  const mat = exitMat();
+  hero.x = mat.x + mat.w / 2;
+  hero.y = mat.y + mat.h - 4;
+  hero.path = [];
+  walkTo(hero.x, walkUpTo);
+}
+
 // x : milieu du perso, feetY : bas des pieds.
 function drawPerson(ctx, name, x, feetY, { flip = false, bob = 0 } = {}) {
   const sprite = character(name);
@@ -77,15 +129,96 @@ function drawPerson(ctx, name, x, feetY, { flip = false, bob = 0 } = {}) {
 
 // ---------- Sam qui marche dans la pièce ----------
 
+// Le segment de a à b traverse-t-il le rectangle ? (Liang-Barsky)
+function segmentHitsRect(ax, ay, bx, by, r) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  let enter = 0;
+  let leave = 1;
+  const checks = [[-dx, ax - r.x], [dx, r.x + r.w - ax], [-dy, ay - r.y], [dy, r.y + r.h - ay]];
+  for (const [p, q] of checks) {
+    if (p === 0) {
+      if (q < 0) return false;
+      continue;
+    }
+    const t = q / p;
+    if (p < 0) enter = Math.max(enter, t);
+    else leave = Math.min(leave, t);
+    if (enter > leave) return false;
+  }
+  return true;
+}
+
+function isClear(ax, ay, bx, by) {
+  return obstacles.every((r) => !segmentHitsRect(ax, ay, bx, by, r));
+}
+
+// Si on touche dans un obstacle, on vise le bord le plus proche.
+function pushOutOfObstacles(x, y) {
+  for (const r of obstacles) {
+    if (x <= r.x || x >= r.x + r.w || y <= r.y || y >= r.y + r.h) continue;
+    const exits = [
+      [r.x - 1, y, x - r.x],
+      [r.x + r.w + 1, y, r.x + r.w - x],
+      [x, r.y - 1, y - r.y],
+      [x, r.y + r.h + 1, r.y + r.h - y],
+    ].sort((a, b) => a[2] - b[2]);
+    return [exits[0][0], exits[0][1]];
+  }
+  return [x, y];
+}
+
+// Plus court chemin qui contourne les obstacles par leurs coins.
+function findRoute(fromX, fromY, toX, toY) {
+  if (isClear(fromX, fromY, toX, toY)) return [[toX, toY]];
+  const margin = 2;
+  const corners = obstacles.flatMap((r) => [
+    [r.x - margin, r.y - margin], [r.x + r.w + margin, r.y - margin],
+    [r.x - margin, r.y + r.h + margin], [r.x + r.w + margin, r.y + r.h + margin],
+  ]).filter(([x]) => x >= 16 && x <= game.width - 16); // pas de détour hors de la pièce
+  const points = [[fromX, fromY], ...corners, [toX, toY]];
+  const goal = points.length - 1;
+  const distance = points.map(() => Infinity);
+  const previous = points.map(() => -1);
+  const done = points.map(() => false);
+  distance[0] = 0;
+  for (;;) {
+    let current = -1;
+    points.forEach((_, i) => {
+      if (!done[i] && distance[i] < Infinity && (current < 0 || distance[i] < distance[current])) current = i;
+    });
+    if (current < 0 || current === goal) break;
+    done[current] = true;
+    points.forEach((point, i) => {
+      if (done[i] || !isClear(points[current][0], points[current][1], point[0], point[1])) return;
+      const length = distance[current] + Math.hypot(point[0] - points[current][0], point[1] - points[current][1]);
+      if (length < distance[i]) {
+        distance[i] = length;
+        previous[i] = current;
+      }
+    });
+  }
+  if (distance[goal] === Infinity) return [[toX, toY]];
+  const route = [];
+  for (let i = goal; i > 0; i = previous[i]) route.unshift(points[i]);
+  return route;
+}
+
 function walkTo(x, y, onArrive = null) {
-  hero.targetX = x;
-  hero.targetY = y;
+  const [goalX, goalY] = pushOutOfObstacles(x, y);
+  hero.path = findRoute(hero.x, hero.y, goalX, goalY);
+  [hero.targetX, hero.targetY] = hero.path.shift();
   hero.onArrive = onArrive;
 }
 
 function updateWalk(dt) {
-  const dx = hero.targetX - hero.x;
-  const dy = hero.targetY - hero.y;
+  let dx = hero.targetX - hero.x;
+  let dy = hero.targetY - hero.y;
+  if (Math.hypot(dx, dy) < 1 && hero.path.length) {
+    [hero.targetX, hero.targetY] = hero.path.shift();
+    dx = hero.targetX - hero.x;
+    dy = hero.targetY - hero.y;
+  }
   const distance = Math.hypot(dx, dy);
   if (distance < 1) {
     if (hero.onArrive) {
@@ -103,7 +236,7 @@ function updateWalk(dt) {
 }
 
 function heroBob() {
-  const walking = Math.hypot(hero.targetX - hero.x, hero.targetY - hero.y) >= 1;
+  const walking = hero.path.length > 0 || Math.hypot(hero.targetX - hero.x, hero.targetY - hero.y) >= 1;
   return walking ? Math.round(Math.abs(Math.sin(time * 12)) * 2) : 0;
 }
 
@@ -122,7 +255,72 @@ function houseLayout() {
     motherX,
     motherFeet,
     floor: { top: wallBottom + 12, bottom: game.height - 10 },
+    tableY: wallBottom + 34,
+    basketY: game.height - 72,
   };
+}
+
+// Là où Sam ne peut pas poser les pieds : sous la table et le panier.
+function houseObstacles(l) {
+  return [
+    { x: 94, y: l.tableY + 18, w: 92, h: 18 },
+    { x: 118, y: l.basketY + 6, w: 60, h: 16 },
+  ];
+}
+
+function drawTable(ctx, l) {
+  const tableY = l.tableY;
+  ctx.fillStyle = 'rgba(0,0,0,0.2)';
+  ctx.fillRect(108, tableY + 28, 64, 5);
+  ctx.fillStyle = '#6b4220';
+  ctx.fillRect(112, tableY + 6, 4, 26);
+  ctx.fillRect(164, tableY + 6, 4, 26);
+  ctx.fillStyle = '#8a5a2b';
+  ctx.fillRect(106, tableY, 68, 7);
+  ctx.fillStyle = '#a8743f';
+  ctx.fillRect(106, tableY, 68, 2);
+  // Lunchbox et assiette de fruits
+  ctx.fillStyle = '#3b7dd8';
+  ctx.fillRect(116, tableY - 9, 18, 9);
+  ctx.fillStyle = '#2f6fd6';
+  ctx.fillRect(116, tableY - 9, 18, 2);
+  ctx.fillStyle = '#f3efe6';
+  ctx.fillRect(146, tableY - 3, 18, 3);
+  ctx.fillStyle = '#e94f64';
+  ctx.fillRect(149, tableY - 6, 4, 3);
+  ctx.fillStyle = '#ffcf4a';
+  ctx.fillRect(155, tableY - 6, 4, 3);
+}
+
+// Panier en osier avec le linge que Josi a lavé
+function drawBasket(ctx, l) {
+  const y = l.basketY;
+  ctx.fillStyle = 'rgba(0,0,0,0.2)';
+  ctx.fillRect(130, y + 16, 38, 4);
+  // Linge qui dépasse : t-shirt bleu, serviette blanche, chaussette rouge
+  ctx.fillStyle = '#4f8fe9';
+  ctx.fillRect(134, y - 6, 14, 8);
+  ctx.fillRect(131, y - 4, 4, 4);
+  ctx.fillStyle = '#f3efe6';
+  ctx.fillRect(146, y - 4, 16, 6);
+  ctx.fillStyle = '#d9d2c2';
+  ctx.fillRect(146, y - 1, 16, 1);
+  ctx.fillStyle = '#e94f64';
+  ctx.fillRect(160, y - 8, 4, 7);
+  ctx.fillRect(160, y - 2, 7, 3);
+  // Osier tressé
+  ctx.fillStyle = '#b98a4e';
+  ctx.fillRect(130, y, 38, 18);
+  ctx.fillStyle = '#946a35';
+  for (let row = 0; row < 18; row += 4) {
+    for (let x = 130 + (row % 8 ? 0 : 3); x < 168; x += 6) ctx.fillRect(x, y + row + 1, 3, 2);
+  }
+  ctx.fillStyle = '#d9a866';
+  ctx.fillRect(129, y, 40, 2);
+  // Anses
+  ctx.fillStyle = '#946a35';
+  ctx.fillRect(126, y + 4, 4, 2);
+  ctx.fillRect(168, y + 4, 4, 2);
 }
 
 function drawHouseRoom(ctx, l) {
@@ -157,33 +355,6 @@ function drawHouseRoom(ctx, l) {
   ctx.fillRect(72, l.wallBottom - 130, 24, 18);
   ctx.fillStyle = '#ffcf4a';
   ctx.fillRect(86, l.wallBottom - 127, 5, 5);
-  // Table avec la lunchbox et les fruits
-  const tableY = l.wallBottom + 34;
-  ctx.fillStyle = '#6b4220';
-  ctx.fillRect(112, tableY + 6, 4, 26);
-  ctx.fillRect(164, tableY + 6, 4, 26);
-  ctx.fillStyle = '#8a5a2b';
-  ctx.fillRect(106, tableY, 68, 7);
-  ctx.fillStyle = '#3b7dd8';
-  ctx.fillRect(116, tableY - 9, 18, 9);
-  ctx.fillStyle = '#2f6fd6';
-  ctx.fillRect(116, tableY - 9, 18, 2);
-  ctx.fillStyle = '#f3efe6';
-  ctx.fillRect(146, tableY - 3, 18, 3);
-  ctx.fillStyle = '#e94f64';
-  ctx.fillRect(149, tableY - 6, 4, 3);
-  ctx.fillStyle = '#ffcf4a';
-  ctx.fillRect(155, tableY - 6, 4, 3);
-  // Panier de linge plié
-  const basketY = game.height - 70;
-  ctx.fillStyle = '#c8a26a';
-  ctx.fillRect(130, basketY, 36, 18);
-  ctx.fillStyle = '#a8824a';
-  for (let x = 132; x < 166; x += 4) ctx.fillRect(x, basketY + 2, 2, 16);
-  ctx.fillStyle = '#4fc3e9';
-  ctx.fillRect(133, basketY - 5, 30, 5);
-  ctx.fillStyle = '#f3efe6';
-  ctx.fillRect(135, basketY - 9, 26, 4);
 }
 
 function drawChapelDoor(ctx, l) {
@@ -212,7 +383,7 @@ function drawMother(ctx, l) {
   ctx.fillRect(x + 4, l.motherFeet - 2, MOTHER_WIDTH - 8, 4);
   drawSprite(ctx, GIRL_FRAMES[frame], MOTHER_PALETTE, x, l.mother.y - jump, { scale: MOTHER_SCALE, flip: hero.x < l.motherX });
   ctx.fillStyle = MOTHER_PALETTE.h;
-  ctx.fillRect(x + 14, l.mother.y - 6 - jump, 12, 6); // chignon
+  ctx.fillRect(x + 3.5 * MOTHER_SCALE, l.mother.y - 1.5 * MOTHER_SCALE - jump, 3 * MOTHER_SCALE, 1.5 * MOTHER_SCALE); // chignon
   if (leaving) return;
   // Bulle « … » pour donner envie de lui parler
   const bubbleX = l.motherX + 18;
@@ -251,12 +422,18 @@ export const houseScene = {
     const l = houseLayout();
     // En revenant de la chapelle, on ressort devant sa porte.
     const fromChapel = params.from === 'chapel';
-    hero.x = fromChapel ? l.door.x + l.door.w / 2 : 110;
-    hero.y = fromChapel ? l.floor.top + 4 : game.height - 30;
-    walkTo(hero.x, fromChapel ? l.floor.top + 24 : hero.y);
+    obstacles = houseObstacles(l);
+    if (fromChapel) {
+      hero.x = l.door.x + l.door.w / 2;
+      hero.y = l.floor.top + 4;
+      hero.path = [];
+      walkTo(hero.x, l.floor.top + 24);
+    } else {
+      startOnMat(game.height - 44);
+    }
     placeLoline();
     motherWalkAway = null;
-    ui.showHud({ title: DOORS[6].name, info: '', onBack: () => game.go('hub', { door: '6' }) });
+    ui.showHud({ title: DOORS[6].name, info: '' });
     if (fromChapel && save.secondStain && !save.motherLeft) motherIsOutraged();
   },
 
@@ -269,12 +446,14 @@ export const houseScene = {
     const l = houseLayout();
     const motherHere = !save.motherLeft && motherWalkAway === null;
     if (motherHere && isInside(x, y, l.mother, 6)) {
-      walkTo(l.motherX + 30, l.motherFeet + 6, talkToMother);
+      walkTo(l.motherX + MOTHER_WIDTH / 2 + 14, l.motherFeet + 6, talkToMother);
     } else if (isInside(x, y, l.door, 6)) {
       walkTo(l.door.x + l.door.w / 2, l.floor.top + 2, () => {
         sfx.select();
         game.go('chapel');
       });
+    } else if (tappedExit(x, y)) {
+      walkToExit(() => game.go('hub', { door: '6' }));
     } else {
       sfx.tap();
       const clampedX = Math.min(game.width - 16, Math.max(16, x));
@@ -301,8 +480,11 @@ export const houseScene = {
     const l = houseLayout();
     drawHouseRoom(ctx, l);
     drawChapelDoor(ctx, l);
-    // Le plus proche de l'écran est dessiné en dernier
+    drawExitMat(ctx, { mat: '#7a3a4a', edge: '#5a2634' });
+    // Le plus proche de l'écran est dessiné en dernier (la table et le panier aussi)
     const people = [
+      { y: l.tableY + 32, draw: () => drawTable(ctx, l) },
+      { y: l.basketY + 18, draw: () => drawBasket(ctx, l) },
       ...(save.motherLeft ? [] : [{ y: l.motherFeet, draw: () => drawMother(ctx, l) }]),
       { y: hero.y, draw: () => drawPerson(ctx, 'sam', hero.x, hero.y, { flip: hero.flip, bob: heroBob() }) },
       ...lolineEntry(ctx),
@@ -471,11 +653,11 @@ export const chapelScene = {
       return;
     }
     time = 0;
-    hero.x = game.width - 40;
-    hero.y = game.height - 20;
-    walkTo(hero.x, game.height - 40);
+    obstacles = [];
+    startOnMat(game.height - 46);
     placeLoline();
-    ui.showHud({ title: CHAPEL.door, info: '', onBack: () => game.go('house', { from: 'chapel' }) });
+    ui.showHud({ title: CHAPEL.door, info: '' });
+    if (params.afterKen) announcePendingTrophies(); // bodycount caché du péché
   },
 
   exit() {
@@ -493,6 +675,10 @@ export const chapelScene = {
       walkTo(l.secondStain.x - 12, l.secondStain.y + l.secondStain.h + 4, inspectSecondStain);
       return;
     }
+    if (tappedExit(x, y)) {
+      walkToExit(() => game.go('house', { from: 'chapel' }));
+      return;
+    }
     sfx.tap();
     walkTo(Math.min(game.width - 16, Math.max(16, x)), Math.min(l.floor.bottom, Math.max(l.floor.top, y)));
   },
@@ -507,6 +693,7 @@ export const chapelScene = {
   draw(ctx) {
     const l = chapelLayout();
     drawChapelRoom(ctx, l);
+    drawExitMat(ctx, { mat: '#8a2a3a', edge: '#ffcf4a' });
     drawStain(ctx, l.stain); // au sol, donc toujours sous Sam
     if (save.secondStain) drawStain(ctx, l.secondStain);
     const people = [

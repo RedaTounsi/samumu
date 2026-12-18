@@ -6,6 +6,7 @@ import { character, CHARACTER_SIZE } from '../characters.js';
 import * as ui from '../ui.js';
 import { sfx } from '../audio.js';
 import { save, persist, gainBodycount } from '../storage.js';
+import { unlockTrophy } from '../trophies.js';
 import { BAR, DOORS } from '../content.js';
 
 const GAME_DURATION = 30;
@@ -86,15 +87,14 @@ function drink(dt) {
   }
 }
 
-// Clin d'œil : pour Sam, deux pintes d'affilée c'est un exploit. Ça ne bloque pas le jeu.
+// Clin d'œil : pour Sam, deux pintes d'affilée c'est un exploit.
+// Pendant le jeu : juste un son et un flash. Le haut fait s'affiche en sortant du bar.
 function celebrateTwoPints() {
   twoPintsShown = true;
-  celebrationFlash = 0.6;
+  celebrationFlash = 0.9;
   sfx.win();
-  ui.showPrize(BAR.twoPintsTitle, BAR.twoPintsText);
-  setTimeout(() => {
-    if (game.currentName === 'bar') ui.hidePrize();
-  }, 3800);
+  ui.pop('🍺🍺', 'big');
+  unlockTrophy('pints');
 }
 
 async function finish(caught) {

@@ -296,6 +296,7 @@ $('#hud-back').addEventListener('click', () => {
 
 export function showHud({ title = '', info = '', onBack = null }) {
   $('#hud').hidden = false;
+  $('#hud-trophies').hidden = true;
   $('#hud-title').textContent = title;
   $('#hud-info').textContent = info;
   $('#hud-back').hidden = !onBack;
@@ -365,4 +366,50 @@ export function hideAction() {
   button.onpointerleave = null;
   $('#action-btn').hidden = true;
   actionHandler = null;
+}
+
+// ---------- Hauts faits ----------
+
+// Pastille dorée sous le compteur : les icônes des hauts faits obtenus.
+let trophiesHandler = null;
+$('#hud-trophies').addEventListener('click', (event) => {
+  event.stopPropagation();
+  sfx.tap();
+  if (trophiesHandler) trophiesHandler();
+});
+
+export function setTrophies(icons, onTap) {
+  const pill = $('#hud-trophies');
+  pill.textContent = icons.length ? `🏆 ${icons.join(' ')}` : '';
+  pill.hidden = icons.length === 0;
+  trophiesHandler = onTap;
+}
+
+// Bandeau « Haut fait débloqué » qui monte du bas, puis repart tout seul (ou au toucher).
+export function showAchievement({ icon, title, text }) {
+  const root = $('#achievement');
+  root.querySelector('.achievement-icon').textContent = icon;
+  root.querySelector('.achievement-title').textContent = title;
+  root.querySelector('.achievement-text').textContent = text;
+  root.classList.remove('leaving');
+  root.hidden = false;
+  sfx.win();
+  return new Promise((resolve) => {
+    let closed = false;
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      root.classList.add('leaving');
+      setTimeout(() => {
+        root.hidden = true;
+        root.classList.remove('leaving');
+        resolve();
+      }, 300);
+    };
+    root.onclick = (event) => {
+      event.stopPropagation();
+      close();
+    };
+    setTimeout(close, 5500);
+  });
 }

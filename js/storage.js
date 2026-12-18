@@ -14,6 +14,7 @@ const defaults = {
   motherLeft: false,
   musicOff: false,
   seenIntro: false,
+  trophies: { sin: false, pints: false },
 };
 
 function load() {
@@ -24,6 +25,7 @@ function load() {
       ...stored,
       done: { ...defaults.done, ...stored.done },
       best: { ...defaults.best, ...stored.best },
+      trophies: { ...defaults.trophies, ...stored.trophies },
     };
   } catch {
     return structuredClone(defaults);
@@ -52,7 +54,7 @@ export function gainBodycount(key) {
   return true;
 }
 
-// Nouvelle partie : bodycounts, tâche et intro repartent à zéro, les records restent.
+// Nouvelle partie : bodycounts, tâche, hauts faits et intro repartent à zéro, les records restent.
 export function resetProgress() {
   save.done = { ...defaults.done };
   save.stainFound = false;
@@ -60,6 +62,7 @@ export function resetProgress() {
   save.secondStain = false;
   save.motherLeft = false;
   save.seenIntro = false;
+  save.trophies = { ...defaults.trophies };
   persist();
 }
 

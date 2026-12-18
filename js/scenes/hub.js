@@ -6,6 +6,7 @@ import * as ui from '../ui.js';
 import { sfx } from '../audio.js';
 import { save, persist, allDone, bodycount, gainBodycount, BODYCOUNT_KEYS } from '../storage.js';
 import { INTRO, NPCS, DOORS, GATE_CLOSED, MERLIN, COUNTER_NAME } from '../content.js';
+import { announcePendingTrophies, showTrophyPill } from '../trophies.js';
 
 const TILE = 14;
 
@@ -47,12 +48,12 @@ const HERO_SPEED = 58;
 
 // Chaque bâtiment : 3 cases de large, porte au milieu de la rangée du bas.
 const BUILDINGS = [
-  { door: '1', key: 'club', doorCol: 2, doorRow: 7, roof: '#6b3fa0', roofDark: '#4f2d78', icon: 'note' },
-  { door: '2', key: 'kart', doorCol: 6, doorRow: 7, roof: '#c8463c', roofDark: '#93302a', icon: 'flag' },
-  { door: '3', key: 'gym', doorCol: 10, doorRow: 7, roof: '#4a6b8a', roofDark: '#344d66', icon: 'dumbbell' },
-  { door: '4', key: 'frisbee', doorCol: 2, doorRow: 15, roof: '#2a9d8f', roofDark: '#1f7368', icon: 'disc' },
-  { door: '5', key: 'bar', doorCol: 6, doorRow: 15, roof: '#8a5a2b', roofDark: '#6b4220', icon: 'glass' },
-  { door: '6', key: 'home', doorCol: 10, doorRow: 15, roof: '#d9822b', roofDark: '#a8621e', icon: 'house' },
+  { door: '1', key: 'club', style: 'club', doorCol: 2, doorRow: 7, roof: '#6b3fa0', roofDark: '#4f2d78', icon: 'note' },
+  { door: '2', key: 'kart', style: 'garage', doorCol: 6, doorRow: 7, roof: '#c8463c', roofDark: '#93302a', icon: 'flag' },
+  { door: '3', key: 'gym', style: 'gym', doorCol: 10, doorRow: 7, roof: '#4a6b8a', roofDark: '#344d66', icon: 'dumbbell' },
+  { door: '4', key: 'frisbee', style: 'beach', doorCol: 2, doorRow: 15, roof: '#2a9d8f', roofDark: '#1f7368', icon: 'disc' },
+  { door: '5', key: 'bar', style: 'pub', doorCol: 6, doorRow: 15, roof: '#8a5a2b', roofDark: '#6b4220', icon: 'glass' },
+  { door: '6', key: 'home', style: 'home', doorCol: 10, doorRow: 15, roof: '#d9822b', roofDark: '#a8621e', icon: 'house' },
 ];
 const DOOR_TILES = BUILDINGS.map((building) => building.door).join('');
 
@@ -339,80 +340,238 @@ function drawWater(g, x, y, col, row) {
   if (!down && !right) { g.fillRect(x + TILE - 2, y + TILE - 1, 2, 1); g.fillRect(x + TILE - 1, y + TILE - 2, 1, 1); }
 }
 
+// ---------- Maisons : chacune son style ----------
+// club : boîte de nuit, garage : kart, gym : salle de sport,
+// beach : cabane de plage, pub : bar, home : maison de Sam.
+
+function rect(g, color, x, y, w, h) {
+  g.fillStyle = color;
+  g.fillRect(x, y, w, h);
+}
+
 function drawRoof(g, x, y, col, row) {
   const building = buildingAt(col, row);
   const isTop = tileAt(col, row - 1) !== 'R';
   const isBottom = tileAt(col, row + 1) !== 'R';
-  g.fillStyle = building.roof;
-  g.fillRect(x, y, TILE, TILE);
-  // Tuiles décalées d'une rangée à l'autre
-  g.fillStyle = building.roofDark;
-  for (let line = 3; line < TILE; line += 4) {
-    g.fillRect(x, y + line, TILE, 1);
-    const offset = (line + row * 2) % 8 === 3 ? 2 : 6;
-    for (let tick = offset; tick < TILE; tick += 8) g.fillRect(x + tick, y + line - 3, 1, 3);
+  const isLeft = col === building.doorCol - 1;
+  const isRight = col === building.doorCol + 1;
+  rect(g, building.roof, x, y, TILE, TILE);
+
+  switch (building.style) {
+    case 'club': {
+      // Toit plat avec rebord et aérations
+      rect(g, building.roofDark, x, y + 5, TILE, 1);
+      if (isTop) rect(g, building.roofDark, x, y, TILE, 3);
+      if (isBottom) rect(g, building.roofDark, x, y + TILE - 3, TILE, 3);
+      if (isLeft) rect(g, building.roofDark, x, y, 3, TILE);
+      if (isRight) rect(g, building.roofDark, x + TILE - 3, y, 3, TILE);
+      if (isLeft && isTop) { rect(g, '#9a9aab', x + 5, y + 6, 4, 4); rect(g, '#5d5d6c', x + 6, y + 7, 2, 2); }
+      if (isRight && isBottom) { rect(g, '#9a9aab', x + 4, y + 4, 4, 4); rect(g, '#5d5d6c', x + 5, y + 5, 2, 2); }
+      break;
+    }
+    case 'gym': {
+      // Tôle ondulée
+      for (let rib = 1; rib < TILE; rib += 3) rect(g, building.roofDark, x + rib, y, 1, TILE);
+      for (let rib = 2; rib < TILE; rib += 3) rect(g, 'rgba(255,255,255,0.18)', x + rib, y, 1, TILE);
+      if (isTop) rect(g, '#6d7f92', x, y, TILE, 2);
+      if (isBottom) rect(g, 'rgba(0,0,0,0.3)', x, y + TILE - 2, TILE, 2);
+      break;
+    }
+    case 'beach': {
+      // Paille en franges
+      for (let line = 2; line < TILE; line += 4) {
+        for (let i = 0; i < TILE; i += 2) rect(g, building.roofDark, x + i, y + line + (i % 4 ? 1 : 0), 1, 2);
+      }
+      if (isTop) rect(g, 'rgba(255,255,255,0.25)', x, y, TILE, 2);
+      if (isBottom) {
+        rect(g, building.roofDark, x, y + TILE - 2, TILE, 2);
+        for (let i = 0; i < TILE; i += 2) rect(g, building.roofDark, x + i, y + TILE - 1, 1, 1);
+      }
+      break;
+    }
+    default: {
+      // Tuiles décalées d'une rangée à l'autre
+      for (let line = 3; line < TILE; line += 4) {
+        rect(g, building.roofDark, x, y + line, TILE, 1);
+        const offset = (line + row * 2) % 8 === 3 ? 2 : 6;
+        for (let tick = offset; tick < TILE; tick += 8) rect(g, building.roofDark, x + tick, y + line - 3, 1, 3);
+      }
+      if (isTop) {
+        rect(g, 'rgba(255,255,255,0.3)', x, y, TILE, 2);
+        rect(g, 'rgba(0,0,0,0.25)', x, y + 2, TILE, 1);
+      }
+      if (isBottom) rect(g, 'rgba(0,0,0,0.3)', x, y + TILE - 2, TILE, 2);
+    }
   }
-  if (isTop) {
-    g.fillStyle = 'rgba(255,255,255,0.3)';
-    g.fillRect(x, y, TILE, 2);
-    g.fillStyle = 'rgba(0,0,0,0.25)';
-    g.fillRect(x, y + 2, TILE, 1);
+
+  if (building.style === 'garage' && isBottom) {
+    // Bande à damier sous le toit du kart
+    for (let i = 0; i < TILE; i += 2) {
+      rect(g, '#1b1b2a', x + i, y + TILE - 4 + ((i / 2) % 2), 2, 1);
+      rect(g, '#ffffff', x + i, y + TILE - 3 - ((i / 2) % 2), 2, 1);
+    }
+    rect(g, '#1b1b2a', x, y + TILE - 2, TILE, 2);
   }
-  if (isBottom) {
-    g.fillStyle = 'rgba(0,0,0,0.3)';
-    g.fillRect(x, y + TILE - 2, TILE, 2);
+  if (building.style === 'home' && isRight && isTop) {
+    // Cheminée qui fume
+    rect(g, '#7a4030', x + 6, y - 4, 5, 8);
+    rect(g, '#5a2e22', x + 5, y - 5, 7, 2);
+    rect(g, 'rgba(240,240,240,0.7)', x + 8, y - 9, 3, 3);
+    rect(g, 'rgba(240,240,240,0.5)', x + 10, y - 13, 3, 3);
   }
-  g.fillStyle = 'rgba(0,0,0,0.25)';
-  if (col === building.doorCol - 1) g.fillRect(x, y, 1, TILE);
-  if (col === building.doorCol + 1) g.fillRect(x + TILE - 1, y, 1, TILE);
+  if (building.style !== 'club') {
+    if (isLeft) rect(g, 'rgba(0,0,0,0.25)', x, y, 1, TILE);
+    if (isRight) rect(g, 'rgba(0,0,0,0.25)', x + TILE - 1, y, 1, TILE);
+  }
 }
 
-function drawWall(g, x, y, col, row, withWindow = true) {
-  g.fillStyle = '#e3d2a8';
-  g.fillRect(x, y, TILE, TILE);
-  // Briques décalées
-  g.fillStyle = '#c8b484';
-  for (let line = 3; line < TILE; line += 4) {
-    g.fillRect(x, y + line, TILE, 1);
-    const offset = line % 8 === 3 ? 3 : 7;
-    for (let tick = offset; tick < TILE; tick += 7) g.fillRect(x + tick, y + line + 1, 1, 3);
+// Fond de façade selon le style
+function drawFacade(g, x, y, building) {
+  switch (building.style) {
+    case 'club':
+      rect(g, '#2a2238', x, y, TILE, TILE);
+      for (let line = 4; line < TILE; line += 4) rect(g, '#221b2e', x, y + line, TILE, 1);
+      rect(g, '#ff4fd8', x, y + 2, TILE, 1); // néon
+      rect(g, 'rgba(255,79,216,0.25)', x, y + 3, TILE, 1);
+      break;
+    case 'garage':
+      rect(g, '#b9bcc4', x, y, TILE, TILE);
+      for (let rib = 3; rib < TILE; rib += 4) rect(g, '#9a9ea8', x + rib, y, 1, TILE);
+      break;
+    case 'gym':
+      rect(g, '#cfd0d6', x, y, TILE, TILE);
+      rect(g, '#b4b6bf', x, y + 6, TILE, 1);
+      rect(g, '#b4b6bf', x, y + 11, TILE, 1);
+      break;
+    case 'beach':
+      rect(g, '#e6c48f', x, y, TILE, TILE);
+      for (let plank = 2; plank < TILE; plank += 3) rect(g, '#c9a06a', x + plank, y, 1, TILE);
+      break;
+    case 'pub':
+      rect(g, '#9a4a3a', x, y, TILE, TILE);
+      for (let line = 3; line < TILE; line += 4) {
+        rect(g, '#7a3528', x, y + line, TILE, 1);
+        const offset = line % 8 === 3 ? 3 : 7;
+        for (let tick = offset; tick < TILE; tick += 7) rect(g, '#7a3528', x + tick, y + line + 1, 1, 3);
+      }
+      break;
+    default:
+      rect(g, '#f1e6cc', x, y, TILE, TILE);
+      for (let line = 3; line < TILE; line += 4) {
+        rect(g, '#d8c9a4', x, y + line, TILE, 1);
+        const offset = line % 8 === 3 ? 3 : 7;
+        for (let tick = offset; tick < TILE; tick += 7) rect(g, '#d8c9a4', x + tick, y + line + 1, 1, 3);
+      }
   }
-  g.fillStyle = 'rgba(0,0,0,0.3)';
-  g.fillRect(x, y, TILE, 2);
-  g.fillStyle = '#9c8a62';
-  g.fillRect(x, y + TILE - 1, TILE, 1);
+  rect(g, 'rgba(0,0,0,0.3)', x, y, TILE, 2);
+  rect(g, 'rgba(0,0,0,0.25)', x, y + TILE - 1, TILE, 1);
+}
+
+// Ce qu'il y a de chaque côté de la porte
+function drawSideDecor(g, x, y, building, isLeft) {
+  switch (building.style) {
+    case 'club': {
+      // Enceinte
+      rect(g, '#111118', x + 3, y + 3, 8, 10);
+      rect(g, '#4a4a58', x + 5, y + 4, 4, 3);
+      rect(g, '#4a4a58', x + 4, y + 8, 6, 4);
+      rect(g, '#111118', x + 6, y + 9, 2, 2);
+      break;
+    }
+    case 'garage': {
+      if (isLeft) {
+        // Pile de pneus
+        for (let tire = 0; tire < 3; tire++) {
+          rect(g, '#1b1b22', x + 3, y + 4 + tire * 3, 8, 3);
+          rect(g, '#3a3a44', x + 5, y + 5 + tire * 3, 4, 1);
+        }
+      } else {
+        // Fenêtre d'atelier
+        rect(g, '#5d606b', x + 2, y + 4, 10, 6);
+        rect(g, '#9fd3f0', x + 3, y + 5, 8, 4);
+        rect(g, '#5d606b', x + 6, y + 5, 1, 4);
+        rect(g, '#d9482b', x + 2, y + 11, 10, 1);
+      }
+      break;
+    }
+    case 'gym': {
+      // Grande baie vitrée
+      rect(g, '#4a4f5c', x, y + 3, TILE, 8);
+      rect(g, '#7fb3e0', x + 1, y + 4, 12, 6);
+      rect(g, '#c4e2f7', x + 3, y + 4, 2, 6);
+      rect(g, '#c4e2f7', x + 6, y + 4, 1, 6);
+      break;
+    }
+    case 'beach': {
+      if (isLeft) {
+        // Bouée
+        rect(g, '#e94f4f', x + 4, y + 4, 6, 6);
+        rect(g, '#ffffff', x + 4, y + 6, 6, 2);
+        rect(g, '#ffffff', x + 6, y + 4, 2, 6);
+        rect(g, '#e6c48f', x + 6, y + 6, 2, 2);
+      } else {
+        // Hublot à volets bleus
+        rect(g, '#2a9d8f', x + 1, y + 4, 3, 7);
+        rect(g, '#2a9d8f', x + 10, y + 4, 3, 7);
+        rect(g, '#6b4a2a', x + 4, y + 4, 6, 7);
+        rect(g, '#9fd3f0', x + 5, y + 5, 4, 5);
+      }
+      break;
+    }
+    case 'pub': {
+      // Vitre ambrée
+      rect(g, '#2b1a12', x + 2, y + 5, 10, 7);
+      rect(g, '#f0a830', x + 3, y + 6, 8, 5);
+      rect(g, '#ffd27a', x + 3, y + 6, 3, 2);
+      rect(g, '#2b1a12', x + 7, y + 6, 1, 5);
+      break;
+    }
+    default: {
+      // Fenêtre à volets verts et jardinière fleurie
+      rect(g, '#3f7a4a', x + 1, y + 4, 2, 7);
+      rect(g, '#3f7a4a', x + 11, y + 4, 2, 7);
+      rect(g, '#6b4a2a', x + 3, y + 4, 8, 7);
+      rect(g, '#ffd98a', x + 4, y + 5, 6, 5);
+      rect(g, '#fff2c8', x + 4, y + 5, 2, 2);
+      rect(g, '#6b4a2a', x + 7, y + 5, 1, 5);
+      rect(g, '#8a5a2b', x + 3, y + 11, 8, 2);
+      rect(g, '#e94f64', x + 4, y + 10, 1, 1);
+      rect(g, '#ffcf4a', x + 6, y + 10, 1, 1);
+      rect(g, '#e94f64', x + 8, y + 10, 1, 1);
+      rect(g, '#5fd38d', x + 9, y + 10, 1, 1);
+    }
+  }
+}
+
+function drawWall(g, x, y, col, row) {
   const building = buildingAt(col, row);
-  if (building) {
-    g.fillStyle = 'rgba(0,0,0,0.15)';
-    if (col === building.doorCol - 1) g.fillRect(x, y, 1, TILE);
-    if (col === building.doorCol + 1) g.fillRect(x + TILE - 1, y, 1, TILE);
-  }
-  if (!withWindow) return;
-  // Fenêtre éclairée
-  g.fillStyle = '#6b4a2a';
-  g.fillRect(x + 3, y + 4, 8, 7);
-  g.fillStyle = '#ffd98a';
-  g.fillRect(x + 4, y + 5, 6, 5);
-  g.fillStyle = '#fff2c8';
-  g.fillRect(x + 4, y + 5, 2, 2);
-  g.fillStyle = '#6b4a2a';
-  g.fillRect(x + 7, y + 5, 1, 5);
-  g.fillRect(x + 4, y + 7, 6, 1);
-  g.fillStyle = '#8a6a3a';
-  g.fillRect(x + 2, y + 11, 10, 1);
+  drawFacade(g, x, y, building);
+  drawSideDecor(g, x, y, building, col < building.doorCol);
+  drawAwning(g, x, y, building);
 }
 
 function drawDoor(g, x, y, col, row) {
-  drawWall(g, x, y, col, row, false);
-  g.fillStyle = '#8a6a3a';
-  g.fillRect(x + 3, y + 2, 8, 12);
-  g.fillRect(x + 2, y + 3, 10, 11);
-  g.fillStyle = '#1e140d';
-  g.fillRect(x + 4, y + 3, 6, 11);
-  g.fillRect(x + 3, y + 4, 8, 10);
-  // Marche en pierre
-  g.fillStyle = '#b5ad9a';
-  g.fillRect(x + 2, y + TILE - 1, 10, 1);
+  const building = buildingAt(col, row);
+  drawFacade(g, x, y, building);
+  const frame = { club: '#ff4fd8', garage: '#5d606b', gym: '#4a4f5c', beach: '#8a6a3a', pub: '#2b1a12', home: '#8a6a3a' }[building.style];
+  rect(g, frame, x + 3, y + 2, 8, 12);
+  rect(g, frame, x + 2, y + 3, 10, 11);
+  rect(g, '#1e140d', x + 4, y + 3, 6, 11);
+  rect(g, '#1e140d', x + 3, y + 4, 8, 10);
+  rect(g, '#b5ad9a', x + 2, y + TILE - 1, 10, 1); // marche
+  if (building.style === 'pub') {
+    // Lanterne à côté de la porte
+    rect(g, '#2b1a12', x + 12, y + 4, 1, 2);
+    rect(g, '#ffd27a', x + 12, y + 6, 2, 2);
+  }
+  drawAwning(g, x, y, building);
+}
+
+// Store rayé sur toute la façade du bar
+function drawAwning(g, x, y, building) {
+  if (building.style !== 'pub') return;
+  for (let i = 0; i < TILE; i++) rect(g, Math.floor(i / 2) % 2 ? '#f3efe6' : '#2f7a4a', x + i, y, 1, 3);
+  for (let i = 0; i < TILE; i += 2) rect(g, Math.floor(i / 2) % 2 ? '#f3efe6' : '#2f7a4a', x + i, y + 3, 1, 1);
 }
 
 // Ombre portée sur le sol sous les murs et la lisière de la forêt
@@ -611,7 +770,7 @@ async function runAction() {
       ui.stopHeartRain();
       acrobaticsTime = -1;
     }
-    if (afterStain && gainBodycount('loline')) game.go('bodycount', { key: 'loline' });
+    if (afterStain && gainBodycount('loline')) game.go('bodycount', { key: 'loline', memory: true });
   }
 
   if (action.type === 'merlin') {
@@ -887,7 +1046,11 @@ export const hubScene = {
     updateCamera(0, true);
     if (params.preview) return; // décor derrière l'écran titre
     ui.showHud({ title: '', info: hudInfo() });
-
+    showTrophyPill();
+    // Haut fait obtenu ailleurs (bar…) : annoncé en revenant sur la carte
+    announcePendingTrophies().then(() => {
+      if (game.currentName === 'hub') showTrophyPill();
+    });
 
     if (!save.seenIntro) {
       await ui.dialogue(INTRO);

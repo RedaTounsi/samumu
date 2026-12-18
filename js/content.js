@@ -202,14 +202,33 @@ export const FRISBEE = {
 };
 
 export const BAR = {
-  twoPintsTitle: `2 pintes d'affilée !`,
-  twoPintsText: `Oh mon Dieu, comment t'as fait ? Je pensais que c'était impossible. Niveau de difficulté extrême.`,
   barman: `Noé`,
   glassesNeeded: 5,
 };
 
 // Écran qui s'affiche à chaque nouveau bodycount. ${name} = la personne de la maison.
 export const BODYCOUNT_TEXT = (name) => `Tu as ken ${name} !`;
+
+// Loline, après la tâche : la scène se joue comme un souvenir, dans une bulle.
+export const MEMORY = {
+  title: (name) => `Tu te souviens avoir ken ${name} !`,
+  label: `Bodycount du passé`,
+};
+
+// Hauts faits : annoncés en bas de l'écran, puis gardés dans la pastille dorée en haut de la carte.
+export const TROPHIES_LABEL = `Hauts faits`;
+export const TROPHIES = {
+  sin: {
+    icon: `😈`,
+    title: `Bodycount caché du péché`,
+    text: `Loline, la chapelle, une deuxième fois. Jésus a tout vu.`,
+  },
+  pints: {
+    icon: `🍺`,
+    title: `2 pintes d'affilée`,
+    text: `Wow, tu as réussi à boire au moins 2 pintes d'affilée au bar. C'est un exploit, on le pensait impossible.`,
+  },
+};
 
 export const GATE_CLOSED = `La grille est fermée. Il te manque des bodycounts.`;
 
