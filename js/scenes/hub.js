@@ -72,13 +72,98 @@ const NPC_FRAMES = {
 let acrobaticsTime = -1; // Loline fait des galipettes pendant qu'on lui parle
 let floatingHearts = [];
 
+// Panneaux des maisons : 10 x 10, chaque icône a ses couleurs.
 const ICONS = {
-  note: ['...kk', '...kk', '...k.', '...k.', '.kkk.', 'kkkk.', '.kk..'],
-  flag: ['kwkwk', 'wkwkw', 'kwkwk', 'k....', 'k....', 'k....', 'k....'],
-  dumbbell: ['.....', 'k...k', 'k...k', 'kkkkk', 'k...k', 'k...k', '.....'],
-  disc: ['.....', '.....', '.kkk.', 'kkwkk', '.kkk.', '.....', '.....'],
-  glass: ['k...k', 'k...k', 'kwwwk', 'kwwwk', '.kwk.', '..k..', '.kkk.'],
-  house: ['..k..', '.kkk.', 'kkkkk', '.k.k.', '.k.k.', '.kkk.', '.....'],
+  note: {
+    colors: { k: '#3a2160' },
+    rows: [
+      '...kkkkkkk',
+      '...kkkkkkk',
+      '...k.....k',
+      '...k.....k',
+      '...k.....k',
+      '...k.....k',
+      '.kkk...kkk',
+      'kkkk..kkkk',
+      'kkkk..kkkk',
+      '.kk....kk.',
+    ],
+  },
+  flag: {
+    colors: { p: '#5b4a3a', k: '#1b1b2a', w: '#ffffff' },
+    rows: [
+      'pkkwwkkww.',
+      'pkkwwkkww.',
+      'pwwkkwwkk.',
+      'pwwkkwwkk.',
+      'pkkwwkkww.',
+      'pkkwwkkww.',
+      'p.........',
+      'p.........',
+      'p.........',
+      'p.........',
+    ],
+  },
+  dumbbell: {
+    colors: { k: '#2b2b38', g: '#9a9aab' },
+    rows: [
+      '..........',
+      '..........',
+      '.k......k.',
+      'kkk....kkk',
+      'kkkggggkkk',
+      'kkkggggkkk',
+      'kkk....kkk',
+      '.k......k.',
+      '..........',
+      '..........',
+    ],
+  },
+  disc: {
+    colors: { o: '#c8402a', y: '#ff8a4a', h: '#ffd27a' },
+    rows: [
+      '...oooo...',
+      '.oooooooo.',
+      '.ooyyyyoo.',
+      'ooyhhyyyoo',
+      'ooyhyyyyoo',
+      'ooyyyyyyoo',
+      'ooyyyyyyoo',
+      '.ooyyyyoo.',
+      '.oooooooo.',
+      '...oooo...',
+    ],
+  },
+  glass: {
+    colors: { f: '#ffffff', y: '#f0a830', k: '#3b2a1a' },
+    rows: [
+      '.ffffff...',
+      'ffffffff..',
+      'kyyyyyyk..',
+      'kyyyyyykk.',
+      'kyyyyyyk.k',
+      'kyyyyyyk.k',
+      'kyyyyyykk.',
+      'kyyyyyyk..',
+      'kkkkkkkk..',
+      '..........',
+    ],
+  },
+  house: {
+    colors: { r: '#c8463c', k: '#3b2a1a', c: '#fff8ea' },
+    rows: [
+      '....rr....',
+      '...rrrr...',
+      '..rrrrrr..',
+      '.rrrrrrrr.',
+      'rrrrrrrrrr',
+      '.kcccccck.',
+      '.kcckkcck.',
+      '.kcckkcck.',
+      '.kcckkcck.',
+      '.kkkkkkkk.',
+    ],
+  },
 };
 let merlinShockedUntil = 0;
 
@@ -506,10 +591,9 @@ function acrobaticPose(t) {
   let local = t % ACROBATICS_CYCLE;
   const move = ACROBATICS.find((m) => (local -= m.duration) < 0);
   const p = 1 + local / move.duration;
-  // Sauts assez hauts pour passer au-dessus de la boîte de dialogue
-  if (move.type === 'flip') return { dx: 0, dy: -Math.sin(Math.PI * p) * 75, angle: move.spin * Math.PI * 2 * p };
-  if (move.type === 'wheel') return { dx: move.dir * Math.sin(Math.PI * p) * 28, dy: -Math.sin(Math.PI * p) * 55, angle: move.dir * Math.PI * 2 * p };
-  return { dx: 0, dy: -Math.abs(Math.sin(Math.PI * 2 * p)) * 45, angle: 0 };
+  if (move.type === 'flip') return { dx: 0, dy: -Math.sin(Math.PI * p) * 34, angle: move.spin * Math.PI * 2 * p };
+  if (move.type === 'wheel') return { dx: move.dir * Math.sin(Math.PI * p) * 28, dy: -Math.sin(Math.PI * p) * 26, angle: move.dir * Math.PI * 2 * p };
+  return { dx: 0, dy: -Math.abs(Math.sin(Math.PI * 2 * p)) * 18, angle: 0 };
 }
 
 function drawAcrobat(ctx, letter, x, y) {
@@ -570,13 +654,17 @@ function drawHearts(ctx) {
 }
 
 function drawIconBadge(ctx, info, done) {
-  const x = info.doorCol * TILE + 2;
-  const y = (info.doorRow - 2) * TILE + 3 - cameraY;
-  ctx.fillStyle = '#1b1b2a';
-  ctx.fillRect(x - 1, y - 1, 12, 12);
-  ctx.fillStyle = done ? '#ffcf4a' : '#f3efe6';
-  ctx.fillRect(x, y, 10, 10);
-  drawSprite(ctx, ICONS[info.icon], { k: '#1b1b2a', w: '#f3efe6' }, x + 3, y + 2);
+  const icon = ICONS[info.icon];
+  const x = info.doorCol * TILE - 1;
+  const y = (info.doorRow - 2) * TILE + 6 - cameraY;
+  // Petit panneau en bois, doré une fois l'épreuve réussie
+  ctx.fillStyle = '#3b2a1a';
+  ctx.fillRect(x, y, 16, 14);
+  ctx.fillStyle = done ? '#ffcf4a' : '#e8d6b0';
+  ctx.fillRect(x + 1, y + 1, 14, 12);
+  ctx.fillStyle = done ? '#c4901a' : '#c9b48a';
+  ctx.fillRect(x + 1, y + 12, 14, 1);
+  drawSprite(ctx, icon.rows, icon.colors, x + 3, y + 2);
 }
 
 function drawGate(ctx) {

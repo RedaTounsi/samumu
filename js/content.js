@@ -39,6 +39,7 @@ export const NPCS = {
     lines: [
       `Mon ${HERO_NAME} ! T'es enfin là… En retard, évidemment.`,
       `Je commençais à croire que tu viendrais jamais. Comme d'habitude, quoi.`,
+      `Bon, faut que j'arrête de sauter dans tous les sens comme ça… Je vais encore finir par me luxer un truc.`,
     ],
     linesAfterStain: [
       `Ah… la tâche de la chapelle ?`,
