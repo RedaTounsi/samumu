@@ -2,7 +2,8 @@
 
 import { save, persist } from './storage.js';
 import * as ui from './ui.js';
-import { TROPHIES, TROPHIES_LABEL } from './content.js';
+import { TROPHIES, TROPHIES_LABEL, TROPHIES_COUNT } from './content.js';
+import { showHaremPhoto } from './photo.js';
 
 const pending = []; // débloqués, pas encore annoncés
 
@@ -20,15 +21,24 @@ export async function announcePendingTrophies() {
 }
 
 // Médaillons dorés en haut de la carte ; chacun rappelle son haut fait quand on le touche.
+// Devant, le compteur « obtenus / total ». Le médaillon de la photo rouvre la photo.
 export function showTrophyBadges() {
-  const keys = Object.keys(TROPHIES).filter((key) => save.trophies[key]);
-  ui.setTrophies(keys.map((key) => {
+  const allKeys = Object.keys(TROPHIES);
+  const keys = allKeys.filter((key) => save.trophies[key]);
+  const items = keys.map((key) => {
     const trophy = TROPHIES[key];
     return {
       key,
       icon: trophy.icon,
       title: trophy.title,
-      onTap: () => ui.dialogue([{ who: TROPHIES_LABEL, text: `${trophy.title}\n${trophy.text}` }]),
+      onTap: key === 'harem'
+        ? () => showHaremPhoto()
+        : () => ui.dialogue([{ who: TROPHIES_LABEL, text: `${trophy.title}\n${trophy.text}` }]),
     };
-  }));
+  });
+  const counter = {
+    text: `🏆 ${keys.length}/${allKeys.length}`,
+    onTap: () => ui.dialogue([{ who: TROPHIES_LABEL, text: TROPHIES_COUNT(keys.length, allKeys.length) }]),
+  };
+  ui.setTrophies(items, counter);
 }

@@ -46,20 +46,89 @@ export const NPCS = {
       `J'espère que Jésus nous a pas vus…`,
     ],
   },
-  b: {
-    name: `Lila`,
-    lines: [
-      `Salut beau-frère !`,
-      `N'oublie pas d'aller voir le vieil homme en haut à gauche. Il a l'air bizarre.`,
-    ],
-  },
-  c: {
-    name: `Auriane`,
-    lines: [
-      `Salut beau-frère !`,
-      `Pour avoir ton cadeau, termine les 6 bodycounts.`,
-    ],
-  },
+  // Lila et Auriane ont leurs propres dialogues : voir LILA et AURIANE plus bas.
+  b: { name: `Lila` },
+  c: { name: `Auriane` },
+};
+
+// ---------- Lila : l'interview, puis l'anecdote croustillante ----------
+
+export const MONEY = `100 balles`;
+
+export const LILA = {
+  hello: `Salut mon beau-frère !`,
+  pitch: [
+    `Tu sais quoi ? J'adore faire des interviews des gens.`,
+    `Je serais même prête à payer pour ça.`,
+  ],
+  ask: `T'as le temps pour quelques questions ?`,
+  yes: `Oui, vas-y`,
+  no: `Pas maintenant`,
+  refused: `Dommage ! Reviens me voir quand tu veux.`,
+  happy: `Trop bien !! Installe-toi, on commence.`,
+  // Questions posées au clavier
+  questions: [
+    { text: `Comment tu t'appelles ?`, placeholder: `Ton prénom` },
+    { text: `Tu fais quoi dans la vie ?`, placeholder: `Ton métier` },
+    { text: `C'était quand, ta première gorgée de bière ?`, placeholder: `Raconte` },
+  ],
+  summary: (name, job, beer) => `Donc si je résume : tu t'appelles ${name}, dans la vie tu fais « ${job} », et ta première gorgée de bière, c'était « ${beer} ».`,
+  thinking: `Hmm…`,
+  verdict: [
+    `Bon, c'était sympa…`,
+    `Mais pas assez croustillant pour que je paie pour ça.`,
+    `Reviens me voir le jour où t'auras une anecdote plus croustillante, et je te lâcherai un petit billet.`,
+    `PS : si ça parle de cul, y a de grandes chances que ça m'intéresse.`,
+  ],
+  // Déjà interviewé, pas encore d'anecdote
+  waiting: [
+    `Alors, t'as une anecdote croustillante pour moi ?`,
+    `Non ? Reviens me voir quand t'en auras une. Je paie bien, hein.`,
+  ],
+  // Après la rebelote dans la chapelle
+  anecdoteAsk: `Alors, t'as une anecdote croustillante pour moi ?`,
+  anecdoteTold: `Tu racontes à Lila ce qui s'est passé dans la chapelle avec Loline. Deux fois. Devant Jésus.`,
+  anecdoteReaction: [
+    `NON ?!`,
+    `Dans la chapelle ?! Devant Jésus ?!`,
+    `Ça, c'est croustillant. Tiens, 100 balles, tu les as bien mérités.`,
+  ],
+  paid: `Tu as reçu 100 balles !`,
+  afterPaid: `Je raconte ton anecdote à tout le monde. Merci encore !`,
+};
+
+// ---------- Auriane : la photo souvenir ----------
+
+export const AURIANE = {
+  hello: `Salut beau-frère !`,
+  first: [
+    `Pour avoir ton cadeau, il faut que tu ken tout le monde. Sauf la famille, tu connais.`,
+    `Reviens me voir une fois que c'est fait, je pourrai t'en faire un souvenir si tu veux ;)`,
+  ],
+  none: `Toujours aucun bodycount ? Faut t'y mettre !`,
+  progress: (count) => `Ah, tu as déjà ${count} bodycount${count > 1 ? 's' : ''}, c'est pas mal… Mais pas encore assez pour que ça vaille le coup qu'on l'immortalise.`,
+  done: [
+    `6 bodycounts ?! Bravo, je suis fière de toi.`,
+    `Je veux bien t'immortaliser ça en photo…`,
+  ],
+  price: [
+    `Ça fera 100 balles, stp.`,
+    `Bah ouais, tu croyais quand même pas que j'allais taffer gratos ? C'est la galère de vivre de la photo, mon pote.`,
+  ],
+  pay: `Payer 100 balles`,
+  later: `Plus tard`,
+  noMoney: `T'as pas les sous ? Reviens quand tu les as.`,
+  waitLater: `Comme tu veux. L'offre tient toujours.`,
+  shoot: `Merci ! Bouge pas… Souris !`,
+  afterPhoto: `Elle est belle, hein ? Mon chef-d'œuvre. Elle est dans tes hauts faits si tu veux la revoir.`,
+};
+
+export const PHOTO = {
+  title: `Sam et son harem`,
+  credit: `Photo : Auriane`,
+  save: `Enregistrer la photo`,
+  close: `Fermer`,
+  hint: `Si l'enregistrement ne marche pas, fais une capture d'écran.`,
 };
 
 // ---------- Merlin (au fond, en haut à gauche) ----------
@@ -224,14 +293,29 @@ export const TROPHIES = {
   sin: {
     icon: `😈`,
     title: `Bodycount caché du péché`,
-    text: `Loline, la chapelle, une deuxième fois. Jésus a tout vu.`,
+    text: `Loline, la chapelle, une deuxième fois. Jésus a tout vu.\n(Ça fera au moins une anecdote croustillante à raconter à quelqu'un un jour.)`,
   },
   pints: {
     icon: `🍺`,
     title: `2 pintes d'affilée`,
     text: `Wow, tu as réussi à boire au moins 2 pintes d'affilée au bar. C'est un exploit, on le pensait impossible.`,
   },
+  anecdote: {
+    icon: `🗣️`,
+    title: `Anecdote croustillante`,
+    text: `Tu as raconté à Lila ce qui s'est passé dans la chapelle. Elle t'a lâché 100 balles pour ça.`,
+  },
+  harem: {
+    icon: `📸`,
+    title: `Harem immortalisé`,
+    text: `Auriane a immortalisé ton harem en photo.`,
+  },
 };
+
+// Compteur en haut à droite de la carte
+export const TROPHIES_COUNT = (got, total) => (got === total
+  ? `Tous les hauts faits (${total}/${total}). Rien ne t'échappe.`
+  : `${got} haut${got > 1 ? 's' : ''} fait${got > 1 ? 's' : ''} sur ${total}. Il en reste à trouver…`);
 
 export const GATE_CLOSED = `La grille est fermée. Il te manque des bodycounts.`;
 

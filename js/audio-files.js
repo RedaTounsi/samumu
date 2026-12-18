@@ -9,12 +9,12 @@
 // La maison de la musique (Le Videur) garde la sienne : le jeu de rythme est calé dessus.
 export const MUSIC_FILES = {
   map: '', //       la carte
-  kart: { file: 'kart-course.mp3', volume: 0.5 }, // la course (après le départ)
+  kart: { file: 'kart-course.mp3', volume: 0.4 }, // la course (après le départ)
   gym: '', //       le développé couché
   frisbee: '', //   le duel contre Nico
-  bar: { file: 'bar-boulette.mp3', volume: 0.5 }, // le bar de Noé
+  bar: { file: 'bar-boulette.mp3', volume: 0.4 }, // le bar de Noé
   home: '', //      la maison de Sam
-  chapel: { file: 'chapelle-temple.mp3', volume: 0.5 }, // la chapelle, et le souvenir de Loline
+  chapel: { file: 'chapelle-temple.mp3', volume: 0.6 }, // la chapelle, et le souvenir de Loline
   ken: '', //       l'écran du bodycount
   // Écrans de présentation avant l'épreuve (vide = la musique de l'épreuve)
   introClub: '', //  Reda, maison de la musique

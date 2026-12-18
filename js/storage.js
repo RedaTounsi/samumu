@@ -14,7 +14,12 @@ const defaults = {
   motherLeft: false,
   musicOff: false,
   seenIntro: false,
-  trophies: { sin: false, pints: false },
+  trophies: { sin: false, pints: false, anecdote: false, harem: false },
+  money: 0, // les 100 balles de Lila
+  lilaInterviewed: false,
+  lilaPaid: false,
+  aurianeMet: false,
+  photoTaken: false,
 };
 
 function load() {
@@ -63,6 +68,11 @@ export function resetProgress() {
   save.motherLeft = false;
   save.seenIntro = false;
   save.trophies = { ...defaults.trophies };
+  save.money = 0;
+  save.lilaInterviewed = false;
+  save.lilaPaid = false;
+  save.aurianeMet = false;
+  save.photoTaken = false;
   persist();
 }
 
@@ -71,18 +81,24 @@ export const TEST_SAVES = {
   start: 'Tout début (intro de Reda)',
   beforeGate: '5/6 : tâche trouvée, Loline donne le dernier',
   allDone: '6/6 : grille ouverte, Loline suit Sam',
+  rebelote: '6/6 + rebelote dans la chapelle (pour Lila et Auriane)',
 };
 
 export function loadTestSave(name) {
   resetProgress();
-  if (name === 'beforeGate' || name === 'allDone') {
+  if (name === 'beforeGate' || name === 'allDone' || name === 'rebelote') {
     BODYCOUNT_KEYS.forEach((key) => { save.done[key] = key !== 'loline'; });
     save.stainFound = true;
     save.seenIntro = true;
   }
-  if (name === 'allDone') {
+  if (name === 'allDone' || name === 'rebelote') {
     save.done.loline = true;
     save.lolineFollows = true;
+  }
+  if (name === 'rebelote') {
+    save.secondStain = true;
+    save.motherLeft = true;
+    save.trophies.sin = true;
   }
   persist();
 }

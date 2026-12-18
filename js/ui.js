@@ -107,7 +107,7 @@ export function dialogue(lines, choices = []) {
 
 // ---------- Question avec réponse au clavier ----------
 
-export function askText({ who, text, placeholder = '' }) {
+export function askText({ who, text, placeholder = '', maxLength = 24 }) {
   return new Promise((resolve) => {
     const root = $('#dialog');
     root.querySelector('.dialog-who').textContent = who;
@@ -122,7 +122,7 @@ export function askText({ who, text, placeholder = '' }) {
     input.type = 'text';
     input.placeholder = placeholder;
     input.autocomplete = 'off';
-    input.maxLength = 24;
+    input.maxLength = maxLength;
     const button = makeButton({ label: 'Valider', primary: true }, () => form.requestSubmit());
     button.type = 'submit';
     form.append(input, button);
@@ -377,9 +377,22 @@ export function hideAction() {
 // items : [{ key, icon, title, onTap }]. Les nouveaux (pas encore affichés) arrivent avec une petite animation.
 const shownTrophies = new Set();
 
-export function setTrophies(items) {
+// items : les hauts faits obtenus. counter : { text, onTap } pour le compteur « 2/4 ».
+export function setTrophies(items, counter = null) {
   const root = $('#hud-trophies');
   root.innerHTML = '';
+  if (counter) {
+    const count = document.createElement('button');
+    count.type = 'button';
+    count.className = 'trophy-count';
+    count.textContent = counter.text;
+    count.addEventListener('click', (event) => {
+      event.stopPropagation();
+      sfx.tap();
+      counter.onTap();
+    });
+    root.append(count);
+  }
   for (const item of items) {
     const badge = document.createElement('button');
     badge.type = 'button';
@@ -395,7 +408,7 @@ export function setTrophies(items) {
     root.append(badge);
   }
   items.forEach((item) => shownTrophies.add(item.key));
-  root.hidden = items.length === 0;
+  root.hidden = items.length === 0 && !counter;
 }
 
 // Bandeau « Haut fait débloqué » qui monte du bas, puis repart tout seul (ou au toucher).

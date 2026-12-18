@@ -7,6 +7,7 @@ import { sfx, playSound } from '../audio.js';
 import { save, persist, allDone, bodycount, gainBodycount, BODYCOUNT_KEYS } from '../storage.js';
 import { INTRO, NPCS, DOORS, GATE_CLOSED, MERLIN, COUNTER_NAME } from '../content.js';
 import { announcePendingTrophies, showTrophyBadges } from '../trophies.js';
+import { talkToLila, talkToAuriane } from '../talks.js';
 import { music, introTrackFor, SCENE_TRACKS } from '../music.js';
 
 const TILE = 14;
@@ -766,6 +767,14 @@ async function runAction() {
   if (action.type === 'npc') {
     const npc = NPCS[action.id];
     hero.flip = action.col < hero.col;
+    // Lila et Auriane ont leurs propres dialogues (interview, photo)
+    if (action.id === 'b' || action.id === 'c') {
+      playSound(NPC_SOUNDS[action.id]);
+      await (action.id === 'b' ? talkToLila() : talkToAuriane());
+      await announcePendingTrophies();
+      if (game.currentName === 'hub') showTrophyBadges();
+      return;
+    }
     const afterStain = npc.linesAfterStain && save.stainFound;
     const lines = afterStain ? npc.linesAfterStain : npc.lines;
     playSound(NPC_SOUNDS[action.id]);
