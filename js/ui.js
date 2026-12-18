@@ -300,11 +300,100 @@ $('#hud-back').addEventListener('click', () => {
 export function showHud({ title = '', info = '', onBack = null }) {
   $('#hud').hidden = false;
   $('#hud-trophies').hidden = true;
+  $('#hud-money').hidden = true;
   $('#hud-title').textContent = title;
   $('#hud-info').textContent = info;
   $('#hud-back').hidden = !onBack;
   $('#hud-music').hidden = !musicHandler;
   backHandler = onBack;
+}
+
+// Porte-monnaie de Sam (sur la carte), caché quand il est vide. Petit rebond quand le montant change.
+let shownMoney = null;
+export function setMoney(amount, label) {
+  const root = $('#hud-money');
+  root.hidden = amount <= 0;
+  root.textContent = `💶 ${label}`;
+  if (shownMoney !== null && amount !== shownMoney && amount > 0) {
+    root.classList.remove('gain');
+    void root.offsetWidth; // relance l'animation
+    root.classList.add('gain');
+  }
+  shownMoney = amount;
+}
+
+// Gros gain d'argent : caisse enregistreuse, billets qui pleuvent, « +100 € » qui file
+// vers le porte-monnaie, puis le compteur qui monte cran par cran.
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export async function celebrateMoney(from, to, format) {
+  const overlay = document.createElement('div');
+  overlay.className = 'money-burst';
+  const gain = document.createElement('div');
+  gain.className = 'money-gain-text';
+  gain.textContent = `+${format(to - from)}`;
+  overlay.append(gain);
+  // Billets qui tombent du haut, pièces qui jaillissent du centre
+  for (let i = 0; i < 16; i++) {
+    const bill = document.createElement('span');
+    bill.className = 'money-bill';
+    bill.textContent = '💶';
+    bill.style.left = `${4 + Math.random() * 88}%`;
+    bill.style.animationDelay = `${Math.random() * 0.7}s`;
+    bill.style.setProperty('--spin', `${(Math.random() - 0.5) * 720}deg`);
+    bill.style.setProperty('--drift', `${(Math.random() - 0.5) * 80}px`);
+    overlay.append(bill);
+  }
+  for (let i = 0; i < 12; i++) {
+    const coin = document.createElement('span');
+    coin.className = 'money-coin';
+    coin.textContent = '🪙';
+    const angle = (i / 12) * Math.PI * 2 + Math.random() * 0.4;
+    const distance = 90 + Math.random() * 70;
+    coin.style.setProperty('--dx', `${Math.cos(angle) * distance}px`);
+    coin.style.setProperty('--dy', `${Math.sin(angle) * distance}px`);
+    overlay.append(coin);
+  }
+  $('#app').append(overlay);
+  playSound('cashRegister', sfx.cashRegister);
+
+  // Le « +100 € » s'envole vers le porte-monnaie
+  await wait(950);
+  const wallet = $('#hud-money');
+  wallet.textContent = `💶 ${format(from)}`;
+  wallet.hidden = false;
+  const walletBox = wallet.getBoundingClientRect();
+  const gainBox = gain.getBoundingClientRect();
+  gain.style.setProperty('--fly-x', `${walletBox.left + walletBox.width / 2 - (gainBox.left + gainBox.width / 2)}px`);
+  gain.style.setProperty('--fly-y', `${walletBox.top + walletBox.height / 2 - (gainBox.top + gainBox.height / 2)}px`);
+  gain.classList.add('flying');
+  await wait(420);
+
+  // Le compteur monte, de plus en plus lentement, un tic à chaque cran
+  wallet.classList.add('counting');
+  const steps = 20;
+  let shown = from;
+  for (let step = 1; step <= steps; step++) {
+    const progress = step / steps;
+    const eased = 1 - Math.pow(1 - progress, 2);
+    const value = Math.round(from + (to - from) * eased);
+    if (value !== shown) {
+      shown = value;
+      wallet.textContent = `💶 ${format(value)}`;
+      sfx.coinTick(progress);
+    }
+    await wait(28 + progress * 70);
+  }
+  wallet.classList.remove('counting');
+  wallet.classList.remove('gain');
+  void wallet.offsetWidth;
+  wallet.classList.add('gain');
+  sfx.select();
+  shownMoney = to;
+
+  overlay.classList.add('leaving');
+  await wait(500);
+  overlay.remove();
 }
 
 export function setHudInfo(text) {

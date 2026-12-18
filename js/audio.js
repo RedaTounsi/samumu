@@ -205,6 +205,24 @@ export const sfx = {
   hmm() { tone({ freq: 220, endFreq: 330, type: 'triangle', volume: 0.2, attack: 0.02, release: 0.3 }); },
   whoosh() { noise({ volume: 0.12, release: 0.25, filterType: 'bandpass', filterFreq: 1200 }); },
   catchDisc() { tone({ freq: 880, type: 'square', volume: 0.08, release: 0.06 }); noise({ volume: 0.1, release: 0.05, filterType: 'bandpass', filterFreq: 2500 }); },
+  // Caisse enregistreuse : le tiroir qui claque, puis le « ding » de la caisse et les pièces
+  cashRegister() {
+    const t = now();
+    noise({ time: t, volume: 0.22, release: 0.06, filterType: 'bandpass', filterFreq: 1400 });
+    noise({ time: t + 0.07, volume: 0.28, release: 0.12, filterType: 'lowpass', filterFreq: 900 });
+    tone({ freq: 2093, type: 'sine', time: t + 0.12, volume: 0.16, release: 1.1 });
+    tone({ freq: 2637, type: 'sine', time: t + 0.12, volume: 0.11, release: 1.2 });
+    tone({ freq: 4186, type: 'sine', time: t + 0.12, volume: 0.04, release: 0.6 });
+    for (let i = 0; i < 7; i++) {
+      const at = t + 0.3 + i * 0.07 + Math.random() * 0.03;
+      tone({ freq: 3000 + Math.random() * 1800, type: 'triangle', time: at, volume: 0.05, release: 0.09 });
+      noise({ time: at, volume: 0.05, release: 0.03, filterType: 'highpass', filterFreq: 6000 });
+    }
+  },
+  // Un cran du compteur d'argent qui monte (plus aigu vers la fin)
+  coinTick(progress = 0) {
+    tone({ freq: 1600 + progress * 900, type: 'square', volume: 0.035, release: 0.03 });
+  },
   gate() {
     const t = now();
     [262, 330, 392, 523, 659, 784, 1046].forEach((freq, i) => tone({ freq, type: 'triangle', time: t + i * 0.07, volume: 0.12, release: 0.3 }));

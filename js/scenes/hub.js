@@ -5,7 +5,7 @@ import { drawSprite, PERSON_FRAMES, girlFrames, MERLIN_FRAMES, MERLIN_PALETTE, H
 import * as ui from '../ui.js';
 import { sfx, playSound } from '../audio.js';
 import { save, persist, allDone, bodycount, gainBodycount, BODYCOUNT_KEYS } from '../storage.js';
-import { INTRO, NPCS, DOORS, GATE_CLOSED, MERLIN, COUNTER_NAME } from '../content.js';
+import { INTRO, NPCS, DOORS, GATE_CLOSED, MERLIN, COUNTER_NAME, MONEY_LABEL } from '../content.js';
 import { announcePendingTrophies, showTrophyBadges } from '../trophies.js';
 import { talkToLila, talkToAuriane } from '../talks.js';
 import { music, introTrackFor, SCENE_TRACKS } from '../music.js';
@@ -770,7 +770,12 @@ async function runAction() {
     // Lila et Auriane ont leurs propres dialogues (interview, photo)
     if (action.id === 'b' || action.id === 'c') {
       playSound(NPC_SOUNDS[action.id]);
+      const moneyBefore = save.money;
       await (action.id === 'b' ? talkToLila() : talkToAuriane());
+      if (game.currentName === 'hub') {
+        if (save.money > moneyBefore) await ui.celebrateMoney(moneyBefore, save.money, MONEY_LABEL);
+        ui.setMoney(save.money, MONEY_LABEL(save.money));
+      }
       await announcePendingTrophies();
       if (game.currentName === 'hub') showTrophyBadges();
       return;
@@ -1073,6 +1078,7 @@ export const hubScene = {
     updateCamera(0, true);
     if (params.preview) return; // décor derrière l'écran titre
     ui.showHud({ title: '', info: hudInfo() });
+    ui.setMoney(save.money, MONEY_LABEL(save.money));
     showTrophyBadges();
     // Haut fait obtenu ailleurs (bar…) : annoncé en revenant sur la carte
     announcePendingTrophies().then(() => {

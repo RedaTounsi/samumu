@@ -120,6 +120,26 @@ html, body {
 }
 #hud-title { justify-self: center; }
 #hud-info { justify-self: end; }
+#hud-money {
+  align-self: center;
+  height: 30px;
+  line-height: 26px;
+  padding: 0 10px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #d9ffd6;
+  background: rgba(16, 40, 22, 0.85);
+  border: 2px solid #5fd38d;
+  border-radius: 15px;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45), 0 0 10px rgba(95, 211, 141, 0.35);
+  white-space: nowrap;
+}
+#hud-money.gain { animation: money-gain 900ms cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes money-gain {
+  0% { transform: scale(0.3); }
+  50% { transform: scale(1.25); box-shadow: 0 0 22px rgba(95, 211, 141, 0.9); }
+  100% { transform: none; }
+}
 #hud-title {
   text-align: center;
   font-weight: 800;
@@ -662,3 +682,73 @@ html, body {
   60% { opacity: 1; filter: brightness(1.3) saturate(0.6); }
   100% { opacity: 1; filter: none; transform: rotate(-1.5deg); }
 }
+
+/* Gros gain d'argent */
+.money-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 30;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 220, 110, 0.55), rgba(255, 200, 60, 0.12) 45%, rgba(0, 0, 0, 0) 70%);
+  animation: money-flash 600ms ease-out both;
+}
+.money-burst.leaving { animation: fade-out 500ms ease-in both; }
+@keyframes money-flash {
+  0% { opacity: 0; }
+  20% { opacity: 1; background-color: rgba(255, 245, 200, 0.45); }
+  100% { opacity: 1; background-color: rgba(255, 245, 200, 0); }
+}
+@keyframes fade-out { to { opacity: 0; } }
+.money-gain-text {
+  position: absolute;
+  left: 50%; top: 42%;
+  transform: translate(-50%, -50%);
+  font-size: 64px;
+  font-weight: 900;
+  white-space: nowrap;
+  color: #fff3b0;
+  -webkit-text-stroke: 3px #7a4a00;
+  text-shadow: 0 6px 0 #5a3500, 0 0 30px rgba(255, 207, 74, 0.95), 0 0 60px rgba(255, 180, 40, 0.6);
+  animation: money-pop 650ms cubic-bezier(0.2, 1.7, 0.4, 1) both;
+}
+.money-gain-text.flying {
+  transition: transform 420ms cubic-bezier(0.6, 0, 0.9, 0.4), opacity 420ms ease-in;
+  transform: translate(calc(-50% + var(--fly-x)), calc(-50% + var(--fly-y))) scale(0.2);
+  opacity: 0.2;
+}
+@keyframes money-pop {
+  0% { transform: translate(-50%, -50%) scale(0) rotate(-20deg); }
+  70% { transform: translate(-50%, -50%) scale(1.15) rotate(4deg); }
+  100% { transform: translate(-50%, -50%) scale(1) rotate(0); }
+}
+.money-bill {
+  position: absolute;
+  top: -50px;
+  font-size: 34px;
+  animation: bill-fall 1.8s cubic-bezier(0.3, 0.1, 0.6, 1) both;
+}
+@keyframes bill-fall {
+  0% { transform: translate(0, 0) rotate(0); opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translate(var(--drift), 105vh) rotate(var(--spin)); opacity: 0; }
+}
+.money-coin {
+  position: absolute;
+  left: 50%; top: 42%;
+  font-size: 24px;
+  animation: coin-burst 900ms cubic-bezier(0.1, 0.8, 0.3, 1) both;
+}
+@keyframes coin-burst {
+  0% { transform: translate(-50%, -50%) scale(0.3); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 40px)) scale(1) rotate(200deg); opacity: 0; }
+}
+#hud-money.counting {
+  transform: scale(1.18);
+  color: #ffffff;
+  border-color: #b8ffcf;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45), 0 0 22px rgba(95, 211, 141, 0.95);
+  transition: transform 150ms ease-out;
+}
+

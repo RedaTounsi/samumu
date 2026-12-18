@@ -28,8 +28,7 @@ async function tellAnecdote(lila) {
   await say(lila, [LILA.anecdoteAsk]);
   await ui.dialogue([{ who: '', text: LILA.anecdoteTold }]);
   await say(lila, LILA.anecdoteReaction);
-  sfx.win();
-  await ui.dialogue([{ who: '', text: `💶 ${LILA.paid}` }]);
+  // L'animation de la caisse se joue sur la carte (hub), après le dialogue
   save.money += 100;
   save.lilaPaid = true;
   persist();

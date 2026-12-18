@@ -53,7 +53,8 @@ export const NPCS = {
 
 // ---------- Lila : l'interview, puis l'anecdote croustillante ----------
 
-export const MONEY = `100 balles`;
+// Affiché en haut à gauche de la carte quand Sam a de l'argent
+export const MONEY_LABEL = (amount) => `${amount} €`;
 
 export const LILA = {
   hello: `Salut mon beau-frère !`,
@@ -93,7 +94,6 @@ export const LILA = {
     `Dans la chapelle ?! Devant Jésus ?!`,
     `Ça, c'est croustillant. Tiens, 100 balles, tu les as bien mérités.`,
   ],
-  paid: `Tu as reçu 100 balles !`,
   afterPaid: `Je raconte ton anecdote à tout le monde. Merci encore !`,
 };
 

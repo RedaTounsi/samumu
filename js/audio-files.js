@@ -43,6 +43,7 @@ export const SOUND_FILES = {
   bodycount: '', //      arrivée de l'écran « Tu as ken… »
   trophy: '', //         haut fait débloqué
   gateOpen: '', //       la grille grince et s'ouvre
+  cashRegister: '', //   caisse enregistreuse quand Lila te paie
   divineLight: '', //    la lumière divine descend dans la chapelle (rebelote avec Loline)
   chest: '', //          le coffre de fin s'ouvre (remplace toute la musique du coffre)
   // Sons du jeu, déjà générés : un fichier les remplace partout
