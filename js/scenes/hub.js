@@ -202,40 +202,98 @@ function buildingByDoor(door) {
 
 // ---------- Rendu de la carte (une seule fois) ----------
 
+const PATH_TILES = new Set(['=', 'S', 'G']);
+const isPath = (col, row) => PATH_TILES.has(tileAt(col, row));
+const isWater = (col, row) => tileAt(col, row) === '~';
+const isWallLike = (tile) => tile === 'W' || DOOR_TILES.includes(tile);
+
 function drawGrass(g, x, y, col, row, dark = false) {
   g.fillStyle = dark ? '#3d7a41' : '#4e9a52';
   g.fillRect(x, y, TILE, TILE);
-  for (let i = 0; i < 4; i++) {
-    const h = hash(col * 7 + i, row * 13 + i);
-    const px = x + Math.floor(h * (TILE - 1));
-    const py = y + Math.floor(hash(col + i * 3, row - i) * (TILE - 2));
-    g.fillStyle = h > 0.5 ? '#62b062' : '#43884a';
+  // Touffes en V et quelques brins clairs
+  for (let i = 0; i < 3; i++) {
+    const px = x + Math.floor(hash(col * 7 + i, row * 13 + i) * (TILE - 3));
+    const py = y + 1 + Math.floor(hash(col + i * 3, row - i) * (TILE - 3));
+    g.fillStyle = dark ? '#336b38' : '#3f8746';
+    g.fillRect(px, py + 1, 1, 1);
+    g.fillRect(px + 1, py, 1, 1);
+    g.fillRect(px + 2, py + 1, 1, 1);
+  }
+  for (let i = 0; i < 2; i++) {
+    const px = x + Math.floor(hash(col * 3 + i, row * 5) * (TILE - 1));
+    const py = y + Math.floor(hash(col * 9, row * 2 + i) * (TILE - 2));
+    g.fillStyle = dark ? '#4a8a4e' : '#66b366';
     g.fillRect(px, py, 1, 2);
+  }
+  if (!dark && hash(col * 17, row * 23) > 0.85) {
+    // Petit caillou
+    const px = x + 3 + Math.floor(hash(col, row * 31) * 7);
+    const py = y + 3 + Math.floor(hash(col * 29, row) * 7);
+    g.fillStyle = '#9b9a8f';
+    g.fillRect(px, py, 2, 1);
+    g.fillStyle = '#c4c2b5';
+    g.fillRect(px, py, 1, 1);
   }
 }
 
 function drawPath(g, x, y, col, row) {
   g.fillStyle = '#caa572';
   g.fillRect(x, y, TILE, TILE);
-  for (let i = 0; i < 3; i++) {
-    const px = x + Math.floor(hash(col * 5 + i, row * 3) * (TILE - 2));
-    const py = y + Math.floor(hash(col * 2, row * 9 + i) * (TILE - 2));
+  for (let i = 0; i < 4; i++) {
+    const px = x + 1 + Math.floor(hash(col * 5 + i, row * 3) * (TILE - 3));
+    const py = y + 1 + Math.floor(hash(col * 2, row * 9 + i) * (TILE - 3));
     g.fillStyle = i % 2 ? '#b38e5c' : '#dcbb8a';
     g.fillRect(px, py, 2, 1);
+  }
+  // Bords : liseré plus sombre et brins d'herbe qui débordent
+  const edges = [
+    [!isPath(col, row - 1), (i) => [x + i, y]],
+    [!isPath(col, row + 1), (i) => [x + i, y + TILE - 1]],
+    [!isPath(col - 1, row), (i) => [x, y + i]],
+    [!isPath(col + 1, row), (i) => [x + TILE - 1, y + i]],
+  ];
+  for (const [isEdge, at] of edges) {
+    if (!isEdge) continue;
+    g.fillStyle = '#b08c58';
+    for (let i = 0; i < TILE; i++) {
+      const [px, py] = at(i);
+      g.fillRect(px, py, 1, 1);
+    }
+    g.fillStyle = '#4e9a52';
+    for (let i = 1; i < TILE - 1; i += 3 + Math.floor(hash(col * 3 + i, row) * 3)) {
+      const [px, py] = at(i);
+      g.fillRect(px, py, 1, 1);
+    }
   }
 }
 
 function drawTree(g, x, y, col, row) {
   drawGrass(g, x, y, col, row, true);
-  g.fillStyle = '#5a3a1e';
+  // Deux teintes d'arbres pour casser la répétition
+  const variant = hash(col * 13, row * 7) > 0.6;
+  const dark = variant ? '#1c4426' : '#1f4a29';
+  const mid = variant ? '#2a6236' : '#2f6a38';
+  const light = variant ? '#3f7f46' : '#468a4c';
+  g.fillStyle = 'rgba(0,0,0,0.25)';
+  g.fillRect(x + 2, y + 11, 11, 3);
+  g.fillStyle = '#4a2f18';
   g.fillRect(x + 6, y + 10, 3, 4);
-  g.fillStyle = '#24502d';
-  g.fillRect(x + 2, y, 10, 11);
+  g.fillStyle = '#6b4626';
+  g.fillRect(x + 6, y + 10, 1, 4);
+  g.fillStyle = dark;
+  g.fillRect(x + 3, y, 8, 1);
+  g.fillRect(x + 1, y + 1, 12, 1);
   g.fillRect(x, y + 2, 14, 7);
-  g.fillStyle = '#33743f';
-  g.fillRect(x + 3, y + 1, 6, 4);
-  g.fillRect(x + 2, y + 3, 3, 3);
-  g.fillStyle = '#4a9254';
+  g.fillRect(x + 1, y + 9, 12, 1);
+  g.fillRect(x + 3, y + 10, 8, 1);
+  g.fillStyle = mid;
+  g.fillRect(x + 3, y + 1, 7, 1);
+  g.fillRect(x + 2, y + 2, 9, 5);
+  g.fillRect(x + 3, y + 7, 6, 1);
+  g.fillStyle = light;
+  g.fillRect(x + 4, y + 2, 4, 1);
+  g.fillRect(x + 3, y + 3, 3, 2);
+  g.fillStyle = '#6aac62';
   g.fillRect(x + 4, y + 2, 2, 1);
 }
 
@@ -245,59 +303,142 @@ function drawFlowers(g, x, y, col, row) {
   for (let i = 0; i < 3; i++) {
     const px = x + 2 + Math.floor(hash(col + i, row * 7) * 9);
     const py = y + 2 + Math.floor(hash(col * 11, row + i) * 9);
+    g.fillStyle = '#2f6a38';
+    g.fillRect(px, py + 2, 1, 1);
     g.fillStyle = colors[i];
-    g.fillRect(px, py, 2, 2);
+    g.fillRect(px - 1, py, 3, 1);
+    g.fillRect(px, py - 1, 1, 3);
+    g.fillStyle = '#ffffff';
+    g.fillRect(px, py, 1, 1);
   }
 }
 
-function drawWater(g, x, y) {
+function drawWater(g, x, y, col, row) {
   g.fillStyle = '#3a7cc2';
   g.fillRect(x, y, TILE, TILE);
+  // Berge : ombre en haut, écume claire sur les côtés
+  if (!isWater(col, row - 1)) {
+    g.fillStyle = '#2b5f9c';
+    g.fillRect(x, y, TILE, 3);
+    g.fillStyle = '#6a5236';
+    g.fillRect(x, y, TILE, 1);
+  }
+  g.fillStyle = '#8cc4ee';
+  if (!isWater(col, row + 1)) g.fillRect(x, y + TILE - 1, TILE, 1);
+  if (!isWater(col - 1, row)) g.fillRect(x, y, 1, TILE);
+  if (!isWater(col + 1, row)) g.fillRect(x + TILE - 1, y, 1, TILE);
+  // Coins arrondis là où l'étang fait un angle
+  const up = isWater(col, row - 1);
+  const down = isWater(col, row + 1);
+  const left = isWater(col - 1, row);
+  const right = isWater(col + 1, row);
+  g.fillStyle = '#4e9a52';
+  if (!up && !left) { g.fillRect(x, y, 2, 1); g.fillRect(x, y + 1, 1, 1); }
+  if (!up && !right) { g.fillRect(x + TILE - 2, y, 2, 1); g.fillRect(x + TILE - 1, y + 1, 1, 1); }
+  if (!down && !left) { g.fillRect(x, y + TILE - 1, 2, 1); g.fillRect(x, y + TILE - 2, 1, 1); }
+  if (!down && !right) { g.fillRect(x + TILE - 2, y + TILE - 1, 2, 1); g.fillRect(x + TILE - 1, y + TILE - 2, 1, 1); }
 }
 
 function drawRoof(g, x, y, col, row) {
   const building = buildingAt(col, row);
+  const isTop = tileAt(col, row - 1) !== 'R';
+  const isBottom = tileAt(col, row + 1) !== 'R';
   g.fillStyle = building.roof;
   g.fillRect(x, y, TILE, TILE);
+  // Tuiles décalées d'une rangée à l'autre
   g.fillStyle = building.roofDark;
-  for (let line = 2; line < TILE; line += 4) g.fillRect(x, y + line, TILE, 1);
-  if (tileAt(col, row - 1) !== 'R') {
-    g.fillStyle = 'rgba(255,255,255,0.25)';
-    g.fillRect(x, y, TILE, 2);
+  for (let line = 3; line < TILE; line += 4) {
+    g.fillRect(x, y + line, TILE, 1);
+    const offset = (line + row * 2) % 8 === 3 ? 2 : 6;
+    for (let tick = offset; tick < TILE; tick += 8) g.fillRect(x + tick, y + line - 3, 1, 3);
   }
+  if (isTop) {
+    g.fillStyle = 'rgba(255,255,255,0.3)';
+    g.fillRect(x, y, TILE, 2);
+    g.fillStyle = 'rgba(0,0,0,0.25)';
+    g.fillRect(x, y + 2, TILE, 1);
+  }
+  if (isBottom) {
+    g.fillStyle = 'rgba(0,0,0,0.3)';
+    g.fillRect(x, y + TILE - 2, TILE, 2);
+  }
+  g.fillStyle = 'rgba(0,0,0,0.25)';
+  if (col === building.doorCol - 1) g.fillRect(x, y, 1, TILE);
+  if (col === building.doorCol + 1) g.fillRect(x + TILE - 1, y, 1, TILE);
 }
 
-function drawWall(g, x, y) {
+function drawWall(g, x, y, col, row, withWindow = true) {
   g.fillStyle = '#e3d2a8';
   g.fillRect(x, y, TILE, TILE);
+  // Briques décalées
   g.fillStyle = '#c8b484';
-  for (let line = 3; line < TILE; line += 4) g.fillRect(x, y + line, TILE, 1);
-  g.fillRect(x + 4, y, 1, 3);
-  g.fillRect(x + 10, y + 4, 1, 3);
-  g.fillStyle = 'rgba(0,0,0,0.25)';
+  for (let line = 3; line < TILE; line += 4) {
+    g.fillRect(x, y + line, TILE, 1);
+    const offset = line % 8 === 3 ? 3 : 7;
+    for (let tick = offset; tick < TILE; tick += 7) g.fillRect(x + tick, y + line + 1, 1, 3);
+  }
+  g.fillStyle = 'rgba(0,0,0,0.3)';
   g.fillRect(x, y, TILE, 2);
+  g.fillStyle = '#9c8a62';
+  g.fillRect(x, y + TILE - 1, TILE, 1);
+  const building = buildingAt(col, row);
+  if (building) {
+    g.fillStyle = 'rgba(0,0,0,0.15)';
+    if (col === building.doorCol - 1) g.fillRect(x, y, 1, TILE);
+    if (col === building.doorCol + 1) g.fillRect(x + TILE - 1, y, 1, TILE);
+  }
+  if (!withWindow) return;
+  // Fenêtre éclairée
+  g.fillStyle = '#6b4a2a';
+  g.fillRect(x + 3, y + 4, 8, 7);
+  g.fillStyle = '#ffd98a';
+  g.fillRect(x + 4, y + 5, 6, 5);
+  g.fillStyle = '#fff2c8';
+  g.fillRect(x + 4, y + 5, 2, 2);
+  g.fillStyle = '#6b4a2a';
+  g.fillRect(x + 7, y + 5, 1, 5);
+  g.fillRect(x + 4, y + 7, 6, 1);
+  g.fillStyle = '#8a6a3a';
+  g.fillRect(x + 2, y + 11, 10, 1);
 }
 
-function drawDoor(g, x, y) {
-  drawWall(g, x, y);
+function drawDoor(g, x, y, col, row) {
+  drawWall(g, x, y, col, row, false);
   g.fillStyle = '#8a6a3a';
-  g.fillRect(x + 2, y + 2, 10, 12);
+  g.fillRect(x + 3, y + 2, 8, 12);
+  g.fillRect(x + 2, y + 3, 10, 11);
   g.fillStyle = '#1e140d';
-  g.fillRect(x + 3, y + 3, 8, 11);
-  g.fillRect(x + 4, y + 2, 6, 1);
+  g.fillRect(x + 4, y + 3, 6, 11);
+  g.fillRect(x + 3, y + 4, 8, 10);
+  // Marche en pierre
+  g.fillStyle = '#b5ad9a';
+  g.fillRect(x + 2, y + TILE - 1, 10, 1);
+}
+
+// Ombre portée sur le sol sous les murs et la lisière de la forêt
+function drawGroundShadow(g, x, y, col, row) {
+  const above = tileAt(col, row - 1);
+  if (isWallLike(above)) {
+    g.fillStyle = 'rgba(0,0,0,0.18)';
+    g.fillRect(x, y, TILE, 3);
+  } else if (above === 'T') {
+    g.fillStyle = 'rgba(0,0,0,0.15)';
+    g.fillRect(x, y, TILE, 2);
+  }
 }
 
 function drawTile(g, tile, x, y, col, row) {
   switch (tile) {
     case 'T': return drawTree(g, x, y, col, row);
-    case '=': case 'S': case 'G': return drawPath(g, x, y, col, row);
-    case 'f': return drawFlowers(g, x, y, col, row);
-    case '~': return drawWater(g, x, y);
     case 'R': return drawRoof(g, x, y, col, row);
-    case 'W': return drawWall(g, x, y);
-    case '1': case '2': case '3': case '4': case '5': case '6': return drawDoor(g, x, y);
-    default: return drawGrass(g, x, y, col, row);
+    case 'W': return drawWall(g, x, y, col, row);
+    case '1': case '2': case '3': case '4': case '5': case '6': return drawDoor(g, x, y, col, row);
+    case '~': return drawWater(g, x, y, col, row);
   }
+  if (PATH_TILES.has(tile)) drawPath(g, x, y, col, row);
+  else if (tile === 'f') drawFlowers(g, x, y, col, row);
+  else drawGrass(g, x, y, col, row);
+  drawGroundShadow(g, x, y, col, row);
 }
 
 function buildMapCanvas() {
