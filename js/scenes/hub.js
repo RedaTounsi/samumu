@@ -6,7 +6,7 @@ import * as ui from '../ui.js';
 import { sfx } from '../audio.js';
 import { save, persist, allDone, bodycount, gainBodycount, BODYCOUNT_KEYS } from '../storage.js';
 import { INTRO, NPCS, DOORS, GATE_CLOSED, MERLIN, COUNTER_NAME } from '../content.js';
-import { announcePendingTrophies, showTrophyPill } from '../trophies.js';
+import { announcePendingTrophies, showTrophyBadges } from '../trophies.js';
 
 const TILE = 14;
 
@@ -1046,10 +1046,10 @@ export const hubScene = {
     updateCamera(0, true);
     if (params.preview) return; // décor derrière l'écran titre
     ui.showHud({ title: '', info: hudInfo() });
-    showTrophyPill();
+    showTrophyBadges();
     // Haut fait obtenu ailleurs (bar…) : annoncé en revenant sur la carte
     announcePendingTrophies().then(() => {
-      if (game.currentName === 'hub') showTrophyPill();
+      if (game.currentName === 'hub') showTrophyBadges();
     });
 
     if (!save.seenIntro) {

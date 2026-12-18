@@ -15,7 +15,7 @@ const PERSON_HEIGHT = CHARACTER_SIZE.height * SCALE;
 const WALK_SPEED = 75;
 // La maman comme dans la première version : sprite simple agrandi, avec un chignon.
 const MOTHER_PALETTE = { h: '#1b1210', s: '#6b4430', e: '#f3efe6', t: '#c0392b', l: '#c0392b', b: '#2a1a14' };
-const MOTHER_SCALE = 6;
+const MOTHER_SCALE = 5; // un peu plus petite que Sam
 const MOTHER_WIDTH = GIRL_FRAMES[0][0].length * MOTHER_SCALE;
 const MOTHER_HEIGHT = GIRL_FRAMES[0].length * MOTHER_SCALE;
 
@@ -501,8 +501,9 @@ function chapelLayout() {
   const wallBottom = Math.round(game.height * 0.52);
   return {
     wallBottom,
-    stain: { x: game.width / 2 - 14, y: wallBottom + 62, w: 28, h: 14 },
-    secondStain: { x: 26, y: wallBottom + 96, w: 28, h: 14 },
+    // Sur les côtés : Sam entre au milieu et ne doit pas les cacher
+    stain: { x: 22, y: wallBottom + 66, w: 28, h: 14 },
+    secondStain: { x: game.width - 50, y: wallBottom + 92, w: 28, h: 14 },
     floor: { top: wallBottom + 18, bottom: game.height - 10 },
   };
 }
@@ -654,7 +655,7 @@ export const chapelScene = {
     }
     time = 0;
     obstacles = [];
-    startOnMat(game.height - 46);
+    startOnMat(game.height - 36);
     placeLoline();
     ui.showHud({ title: CHAPEL.door, info: '' });
     if (params.afterKen) announcePendingTrophies(); // bodycount caché du péché
@@ -668,11 +669,11 @@ export const chapelScene = {
     if (ui.isBusy()) return;
     const l = chapelLayout();
     if (isInside(x, y, l.stain, 14)) {
-      walkTo(l.stain.x - 12, l.stain.y + l.stain.h + 4, inspectStain);
+      walkTo(l.stain.x + l.stain.w + 26, l.stain.y + l.stain.h, inspectStain); // à côté, pour ne pas la cacher
       return;
     }
     if (save.secondStain && isInside(x, y, l.secondStain, 14)) {
-      walkTo(l.secondStain.x - 12, l.secondStain.y + l.secondStain.h + 4, inspectSecondStain);
+      walkTo(l.secondStain.x - 26, l.secondStain.y + l.secondStain.h, inspectSecondStain);
       return;
     }
     if (tappedExit(x, y)) {

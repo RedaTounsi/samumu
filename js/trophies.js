@@ -19,11 +19,16 @@ export async function announcePendingTrophies() {
   while (pending.length) await ui.showAchievement(TROPHIES[pending.shift()]);
 }
 
-// Pastille dorée en haut de l'écran ; la toucher rappelle les hauts faits obtenus.
-export function showTrophyPill() {
+// Médaillons dorés en haut de la carte ; chacun rappelle son haut fait quand on le touche.
+export function showTrophyBadges() {
   const keys = Object.keys(TROPHIES).filter((key) => save.trophies[key]);
-  ui.setTrophies(
-    keys.map((key) => TROPHIES[key].icon),
-    () => ui.dialogue(keys.map((key) => ({ who: TROPHIES_LABEL, text: `${TROPHIES[key].icon} ${TROPHIES[key].title}\n${TROPHIES[key].text}` }))),
-  );
+  ui.setTrophies(keys.map((key) => {
+    const trophy = TROPHIES[key];
+    return {
+      key,
+      icon: trophy.icon,
+      title: trophy.title,
+      onTap: () => ui.dialogue([{ who: TROPHIES_LABEL, text: `${trophy.title}\n${trophy.text}` }]),
+    };
+  }));
 }

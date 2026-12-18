@@ -1,4 +1,4 @@
-// Derrière la grille : un coffre, le mug qui monte, puis le mot du groupe.
+// Derrière la grille : un coffre, le mug qui monte, puis le mot du copain.
 
 import { game, formatTime } from '../game.js';
 import { drawSprite, PERSON_FRAMES, HERO_PALETTE, MUG as PRIZE_SPRITE, MUG_PALETTE as PRIZE_PALETTE } from '../pixel.js';
@@ -66,7 +66,7 @@ function onRiseEnd() {
   ui.showPrize(PRIZE.title, PRIZE.subtitle);
   setState('revealed');
   setTimeout(() => {
-    if (state === 'revealed') ui.showAction('Le mot des potes', showMessage);
+    if (state === 'revealed') ui.showAction(ENDING.button, showMessage);
   }, 1600);
 }
 

@@ -244,8 +244,9 @@ export const PRIZE = {
 
 export const ENDING = {
   title: `Bravo ${HERO_NAME}`,
-  from: `Les potes`,
-  message: `Le mot du groupe arrive bientôt ici.
+  button: `Le mot du copain`,
+  from: `Dare900 ;)`,
+  message: `Voilà mon ${HERO_NAME}, j'espère que le jeu t'a plu et que tu kiffes l'idée du cadeau.
 
-Joyeux Noël !`,
+Joyeux Noël mon gâté !`,
 };

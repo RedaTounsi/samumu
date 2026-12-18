@@ -370,19 +370,29 @@ export function hideAction() {
 
 // ---------- Hauts faits ----------
 
-// Pastille dorée sous le compteur : les icônes des hauts faits obtenus.
-let trophiesHandler = null;
-$('#hud-trophies').addEventListener('click', (event) => {
-  event.stopPropagation();
-  sfx.tap();
-  if (trophiesHandler) trophiesHandler();
-});
+// Sous le compteur : un médaillon doré par haut fait, qu'on touche pour lire sa description.
+// items : [{ key, icon, title, onTap }]. Les nouveaux (pas encore affichés) arrivent avec une petite animation.
+const shownTrophies = new Set();
 
-export function setTrophies(icons, onTap) {
-  const pill = $('#hud-trophies');
-  pill.textContent = icons.length ? `🏆 ${icons.join(' ')}` : '';
-  pill.hidden = icons.length === 0;
-  trophiesHandler = onTap;
+export function setTrophies(items) {
+  const root = $('#hud-trophies');
+  root.innerHTML = '';
+  for (const item of items) {
+    const badge = document.createElement('button');
+    badge.type = 'button';
+    badge.className = 'trophy-badge';
+    if (shownTrophies.size && !shownTrophies.has(item.key)) badge.classList.add('new');
+    badge.textContent = item.icon;
+    badge.setAttribute('aria-label', item.title);
+    badge.addEventListener('click', (event) => {
+      event.stopPropagation();
+      sfx.tap();
+      item.onTap();
+    });
+    root.append(badge);
+  }
+  items.forEach((item) => shownTrophies.add(item.key));
+  root.hidden = items.length === 0;
 }
 
 // Bandeau « Haut fait débloqué » qui monte du bas, puis repart tout seul (ou au toucher).
