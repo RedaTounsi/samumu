@@ -134,22 +134,46 @@ html, body {
   gap: 6px;
   margin-top: -2px;
 }
+/* Médaillon : étoile dorée à 10 branches, disque sombre au centre, emoji par-dessus */
 .trophy-badge {
-  width: 32px; height: 32px;
+  position: relative;
+  isolation: isolate;
+  width: 40px; height: 40px;
   padding: 0;
   display: grid;
   place-items: center;
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1;
-  background: radial-gradient(circle at 40% 35%, #3a3050, #16121f 70%);
-  border: 2px solid #ffcf4a;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px #6b4a0c, 0 2px 0 3px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(255, 240, 180, 0.35), 0 0 10px rgba(255, 207, 74, 0.35);
+  background: none;
+  border: 0;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.55)) drop-shadow(0 0 6px rgba(255, 207, 74, 0.7));
+  animation: trophy-glow 2.4s ease-in-out infinite;
   cursor: pointer;
   transition: transform 120ms ease-out;
 }
+.trophy-badge::before,
+.trophy-badge::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+}
+.trophy-badge::before {
+  inset: 0;
+  background: linear-gradient(160deg, #fff4b8 0%, #ffd34d 35%, #e09a12 70%, #9a5e06 100%);
+  clip-path: polygon(50% 0%, 61.4% 14.8%, 79.4% 9.5%, 79.9% 28.3%, 97.6% 34.5%, 87% 50%, 97.6% 65.5%, 79.9% 71.7%, 79.4% 90.5%, 61.4% 85.2%, 50% 100%, 38.6% 85.2%, 20.6% 90.5%, 20.1% 71.7%, 2.4% 65.5%, 13% 50%, 2.4% 34.5%, 20.1% 28.3%, 20.6% 9.5%, 38.6% 14.8%);
+}
+.trophy-badge::after {
+  inset: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #3a3050, #16121f 75%);
+  box-shadow: 0 0 0 1.5px #8a5a08, inset 0 0 0 1px rgba(255, 240, 180, 0.3);
+}
+@keyframes trophy-glow {
+  0%, 100% { filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.55)) drop-shadow(0 0 4px rgba(255, 207, 74, 0.5)); }
+  50% { filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.55)) drop-shadow(0 0 9px rgba(255, 220, 110, 0.95)); }
+}
 .trophy-badge:active { transform: scale(0.9); }
-.trophy-badge.new { animation: trophy-pop 700ms cubic-bezier(0.2, 1.4, 0.5, 1) both; }
+.trophy-badge.new { animation: trophy-pop 700ms cubic-bezier(0.2, 1.4, 0.5, 1) both, trophy-glow 2.4s ease-in-out 700ms infinite; }
 @keyframes trophy-pop {
   0% { transform: scale(0) rotate(-40deg); }
   100% { transform: scale(1) rotate(0); }

@@ -71,6 +71,7 @@ function onRiseEnd() {
 }
 
 async function showMessage() {
+  const postscript = save.trophies.sin ? '' : `\n\n${ui.escapeHtml(ENDING.chapelPostscript)}`;
   ui.hideAction();
   ui.hidePrize();
   const records = [
@@ -83,7 +84,7 @@ async function showMessage() {
 
   const choice = await ui.showScreen({
     title: ENDING.title,
-    body: `<div class="letter">${ui.escapeHtml(ENDING.message)}\n\n— ${ui.escapeHtml(ENDING.from)}</div>\n${records}`,
+    body: `<div class="letter">${ui.escapeHtml(ENDING.message)}\n\n— ${ui.escapeHtml(ENDING.from)}${postscript}</div>\n${records}`,
     buttons: [
       { label: 'Retour à la carte', value: 'hub', primary: true },
       { label: 'Nouvelle partie', value: 'new' },
